@@ -35,7 +35,7 @@ const stats = { read: 0, kept: 0, ro: 0, roComplete: 0 };
 /** Transformă bucățile de text în linii COPY, doar pentru produsele păstrate. */
 async function* toCopy(chunks: AsyncIterable<Buffer>) {
   const decoder = new TextDecoder();
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   let rest = '';
   let index: Record<string, number> | undefined;
   for await (const chunk of chunks) {
@@ -52,8 +52,10 @@ async function* toCopy(chunks: AsyncIterable<Buffer>) {
       }
       stats.read++;
       const row = offRow(line.split('\t'), index);
-      if (!row || seen.has(row.code)) continue;
-      seen.add(row.code);
+      if (!row || seen.has(Number(row.code))) continue;
+      // Un fragment de text ține în memorie toată bucata din care a fost tăiat (V8), iar aici sunt sute de mii.
+      // Numărul nu mai are legătură cu bucata, deci aceasta poate fi eliberată.
+      seen.add(Number(row.code));
       stats.kept++;
       if (row.in_ro) {
         stats.ro++;
@@ -78,11 +80,14 @@ async function main() {
   };
 
   let db = await connect();
+  // O rulare oprită forțat nu își mai poate scrie singură rezultatul.
+  await db.query("update public.import_runs set status = 'failed', finished_at = now(), error = 'Întreruptă' where status = 'running'");
   const run = (await db.query('insert into public.import_runs default values returning id')).rows[0].id;
   try {
     await db.query(`create temp table off_new as select ${COLUMNS} from public.off_products with no data`);
     await pipeline(
-      (await openSource()).pipe(createGunzip()),
+      await openSource(),
+      createGunzip(),
       toCopy,
       db.query(copyFrom(`copy off_new (${COLUMNS}) from stdin`)),
     );
