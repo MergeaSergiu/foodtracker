@@ -1,0 +1,55 @@
+name: Import și copie de siguranță
+on:
+  schedule:
+    # Ora e UTC: luni la 04:00 iarna și 05:00 vara, ora României.
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: saptamanal
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Jurnalul conține date personale. Într-un repository public, oricine ar putea descărca arhiva.
+      - name: Verifică dacă repository-ul e privat
+        id: privat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          privat=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          echo "da=$privat" >> "$GITHUB_OUTPUT"
+          [ "$privat" = true ] || echo "::warning::Repository-ul nu e privat, deci copia de siguranță nu se face."
+      - name: Copiază jurnalul și produsele proprii
+        if: steps.privat.outputs.da == 'true'
+        env:
+          PGURL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -o pipefail
+          docker run --rm -e PGURL postgres:17 sh -c 'pg_dump "$PGURL" --data-only --no-owner --no-privileges \
+            -t public.community_products -t public.goals -t public.diary_entries \
+            -t public.day_status -t public.weights -t public.favorites' | gzip > jurnal.sql.gz
+          test "$(gzip -dc jurnal.sql.gz | grep -c '^COPY public\.')" = 6
+      - uses: actions/upload-artifact@v7
+        if: steps.privat.outputs.da == 'true'
+        with:
+          name: jurnal
+          path: jurnal.sql.gz
+          retention-days: 90
+          if-no-files-found: error
+  import:
+    # Importul nu depinde de copie: dacă una eșuează, cealaltă tot rulează.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run import:off
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_CA: ${{ secrets.SUPABASE_DB_CA }}

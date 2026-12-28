@@ -1,0 +1,22 @@
+name: Teste
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verificare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Creează tipurile rutelor, folosite la verificarea TypeScript.
+      - run: npx expo customize tsconfig.json
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
