@@ -12,6 +12,12 @@ const PATHS = {
   check: 'M6 12.5l4 4 8-9',
   star: 'M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  down: 'M6 9l6 6 6-6',
+  // Mesele: cană, castron cu abur, furculiță și cuțit, măr.
+  mic_dejun: 'M5 5h12v8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 7h1.5a2.5 2.5 0 0 1 0 5H17M5 20.5h12',
+  pranz: 'M4 11h16a8 8 0 0 1-5 7.4V20H9v-1.6A8 8 0 0 1 4 11M9 4v3M12.5 3v4M16 4v3',
+  cina: 'M7 4v16M4.5 4v4a2.5 2.5 0 0 0 5 0V4M17 20V4c-2 1-3 4-3 8h3',
+  gustare: 'M12 8c-2-1.6-7-1.4-7 4.2C5 16 7.5 20 9.8 20c1 0 1.4-.5 2.2-.5s1.2.5 2.2.5C16.5 20 19 16 19 12.2 19 6.6 14 6.4 12 8zM12 8c0-2 1-3.5 3-4',
 };
 export type IconName = keyof typeof PATHS;
 

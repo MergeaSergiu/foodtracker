@@ -9,9 +9,7 @@ import { type Day, MONTHS, monthGrid, parseDay, WEEKDAYS } from '@/lib/dates';
 import { count, int } from '@/lib/format';
 import { level, mealOf } from '@/lib/nutrition';
 import { Button, IconButton, Screen, T } from '@/ui/kit';
-import { C } from '@/ui/theme';
-
-const PAINT = { ok: [C.green, C.navy], warn: [C.orange, C.navy], bad: [C.red, C.white] };
+import { C, DAY_PAINT } from '@/ui/theme';
 
 export default function CalendarScreen() {
   const today = useToday();
@@ -59,12 +57,12 @@ export default function CalendarScreen() {
         {cells.map((day, i) => {
           if (!day) return <View key={`gol-${i}`} style={s.cell} />;
           const d = info(day);
-          const [bg, fg] = d ? PAINT[d.level] : [C.empty, C.ink];
+          const [bg, fg] = d ? DAY_PAINT[d.level] : [C.empty, C.ink];
           const n = Number(day.slice(8));
           return (
             <View key={day} style={s.cell}>
               <Pressable
-                accessibilityRole="button" accessibilityState={{ selected: day === selected }} disabled={day > today} onPress={() => open(day)} accessibilityHint="Deschide jurnalul zilei"
+                accessibilityRole="button" accessibilityState={{ selected: day === selected }} disabled={day > today} onPress={() => open(day)} accessibilityHint="Deschide ziua"
                 accessibilityLabel={`${n} ${MONTHS[shown.getMonth()]}, ${d ? `${int(d.kcal)} kcal` : 'fără date'}${d?.missing.length ? ', masă lipsă' : ''}`}
                 style={({ pressed }) => [s.day, { backgroundColor: bg }, day === today && s.today, day === selected && s.selected, pressed && { opacity: 0.6 }]}>
                 <T size={14} w={600} color={fg} maxFontSizeMultiplier={1}>{n}</T>

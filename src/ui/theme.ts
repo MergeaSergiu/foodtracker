@@ -11,3 +11,6 @@ export const FONT: Record<Weight, string> = {
   500: 'Rubik_500Medium',
   600: 'Rubik_600SemiBold',
 };
+
+/** Culorile unei zile după calorii: în limită, puțin peste, mult peste. */
+export const DAY_PAINT = { ok: [C.green, C.navy], warn: [C.orange, C.navy], bad: [C.red, C.white] };
