@@ -13,8 +13,9 @@ type TProps = TextProps & { size?: number; w?: Weight; color?: string };
 
 export function T({ size = 14, w = 400, color = C.navy, style, ...rest }: TProps) {
   // Cifrele au lățime egală, ca să se alinieze. În Rubik asta lărgește și parantezele, deci textul fără cifre rămâne normal.
+  // Lista goală e intenționată: cu undefined, Android închide aplicația când un text cu cifre devine unul fără.
   const plain = typeof rest.children === 'string' && !/\d/.test(rest.children);
-  return <Text maxFontSizeMultiplier={1.3} {...rest} style={[{ fontVariant: plain ? undefined : ['tabular-nums'], fontFamily: FONT[w], fontSize: size, color }, style]} />;
+  return <Text maxFontSizeMultiplier={1.3} {...rest} style={[{ fontVariant: plain ? [] : ['tabular-nums'], fontFamily: FONT[w], fontSize: size, color }, style]} />;
 }
 
 export const H2 = (props: TProps) => <T size={15} w={600} accessibilityRole="header" {...props} />;

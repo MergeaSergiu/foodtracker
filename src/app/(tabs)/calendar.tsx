@@ -39,6 +39,12 @@ export default function CalendarScreen() {
   const diff = detail ? detail.kcal - detail.limit : 0;
   const names = detail?.missing.map((m) => mealOf(m).missing) ?? [];
 
+  // Ziua deschisă rămâne marcată, ca la întoarcere să se vadă de unde ai plecat.
+  const open = (day: Day) => {
+    setPicked(day);
+    router.navigate({ pathname: '/', params: { zi: day } });
+  };
+
   return (
     <Screen
       top={
@@ -58,9 +64,9 @@ export default function CalendarScreen() {
           return (
             <View key={day} style={s.cell}>
               <Pressable
-                accessibilityRole="button" accessibilityState={{ selected: day === selected }} disabled={day > today} onPress={() => setPicked(day)}
+                accessibilityRole="button" accessibilityState={{ selected: day === selected }} disabled={day > today} onPress={() => open(day)} accessibilityHint="Deschide jurnalul zilei"
                 accessibilityLabel={`${n} ${MONTHS[shown.getMonth()]}, ${d ? `${int(d.kcal)} kcal` : 'fără date'}${d?.missing.length ? ', masă lipsă' : ''}`}
-                style={[s.day, { backgroundColor: bg }, day === today && s.today, day === selected && s.selected]}>
+                style={({ pressed }) => [s.day, { backgroundColor: bg }, day === today && s.today, day === selected && s.selected, pressed && { opacity: 0.6 }]}>
                 <T size={14} w={600} color={fg} maxFontSizeMultiplier={1}>{n}</T>
                 <T size={11} color={fg} maxFontSizeMultiplier={1} numberOfLines={1}>{d ? int(d.kcal) : day < today ? 'gol' : ''}</T>
               </Pressable>
@@ -86,7 +92,7 @@ export default function CalendarScreen() {
               </T>
             )}
           </View>
-          <Button small label={names.length || !detail ? 'Completează' : 'Vezi ziua'} onPress={() => router.navigate({ pathname: '/', params: { zi: selected } })} />
+          <Button small label={names.length || !detail ? 'Completează' : 'Vezi ziua'} onPress={() => open(selected)} />
         </View>
       )}
     </Screen>
