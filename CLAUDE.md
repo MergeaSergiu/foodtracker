@@ -1,121 +1,123 @@
-# Food Tracker, ghid pentru Claude
+# Food Tracker, guide for Claude
 
-Jurnal de calorii pentru Android, pentru uz personal. Merge fără internet și se sincronizează cu Supabase. Instalarea și configurarea sunt în `README.md`.
+A calorie diary for Android, for personal use. It works offline and syncs with Supabase. Installation and setup are in `README.md`.
 
-Regulile scurte ale proiectului, valabile la orice modificare:
+This file is in English. The app's interface, the code comments and the README stay in Romanian.
+
+The project's short rules, which apply to every change (in Romanian):
 
 @AGENTS.md
 
-## Cum se lucrează
+## How to work
 
-1. Înainte de orice modificare: `git fetch origin`, apoi verifică dacă `main` local este la zi cu `origin/main`. Dacă e doar în urmă, adu-l la zi cu fast-forward.
-2. Lucrează pe un branch nou, pornit din `main` actualizat, nu direct pe `main`.
-3. Fă commit local. Push-ul pe GitHub îl face proprietarul, la fel și build-ul APK, dacă nu cere altfel.
-4. Nu schimba `extra.eas.projectId`, `owner` și `android.package` din `app.json`. De ele depinde instalarea unei versiuni noi peste cea veche.
-5. Nu pune în Git `.env`, chei secrete sau adresa bazei de date. În aplicație ajunge doar cheia publishable.
+1. Before any change, run `git fetch origin` and check that local `main` is up to date with `origin/main`. If it is only behind, fast-forward it.
+2. Work on a new branch started from the updated `main`, not directly on `main`.
+3. Commit locally. The owner pushes to GitHub and builds the APK, unless they ask otherwise.
+4. Do not change `extra.eas.projectId`, `owner` or `android.package` in `app.json`. Installing a new version over the old one depends on them.
+5. Never commit `.env`, secret keys or the database URL. Only the publishable key goes into the app.
 
-Comenzi:
+Commands:
 
 ```bash
 npm run typecheck     # tsc --noEmit
 npm run lint
-npm test              # vitest, fusul orar Europe/Bucharest
-npm run android       # emulator sau telefon prin cablu
-npm run web           # doar verificări rapide; notificările nu există pe web
-npm run db:start      # Supabase local, cere Docker
-npm run import:off    # importul Open Food Facts, cere SUPABASE_DB_URL
-npm run build:apk     # EAS, profilul preview
+npm test              # vitest, Europe/Bucharest time zone
+npm run android       # emulator or phone over USB
+npm run web           # quick checks only; there are no notifications on web
+npm run db:start      # local Supabase, needs Docker
+npm run import:off    # Open Food Facts import, needs SUPABASE_DB_URL
+npm run build:apk     # EAS, preview profile
 ```
 
-Testele acoperă funcțiile pure din `src/lib` și `scripts/off-row.ts`. Ecranele, SQLite și sincronizarea nu au teste automate, deci modificările de acolo se încearcă pe emulator sau pe telefon.
+The tests cover the pure functions in `src/lib` and `scripts/off-row.ts`. Screens, SQLite and sync have no automated tests, so try changes there on an emulator or a phone.
 
-## Arhitectura
+## Architecture
 
-Expo SDK 58, React Native, TypeScript strict, Expo Router (rute cu tipuri), React Compiler. `@/` înseamnă `src/`.
+Expo SDK 58, React Native, strict TypeScript, Expo Router (typed routes), React Compiler. `@/` means `src/`.
 
 ```
-ecran (src/app)
-  │ citește cu useLive            │ scrie prin funcțiile din src/db
+screen (src/app)
+  │ reads with useLive            │ writes through functions in src/db
   ▼                               ▼
-SQLite pe telefon  ◄───────  rând cu dirty = 1, apoi changed()
+SQLite on the phone  ◄──────  row with dirty = 1, then changed()
   ▲                               │
-  │ pull (synced_at)              │ push (upsert), la 1,5 s după scriere
+  │ pull (synced_at)              │ push (upsert), 1.5 s after a write
   └────────── Supabase ◄──────────┘
 ```
 
-- **Citire.** `useLive(key, load)` din `src/db/db.ts` recitește la fiecare schimbare a datelor. `key` trebuie să conțină tot ce influențează interogarea. `undefined` înseamnă că încă se citește.
-- **Scriere.** Orice scriere a utilizatorului pune `dirty = 1`, crește `updated_at` și cheamă `changed()`, care reîmprospătează ecranele și pornește sincronizarea. `refresh()` doar reîmprospătează ecranele, pentru date venite de pe server. Mai multe scrieri legate între ele merg în `transaction()`.
-- **Sincronizare** (`src/db/sync.ts`). Întâi fotografiile, apoi push și pull pentru fiecare tabel. Rulează la pornire, la revenirea în aplicație, după scrieri și la 30 s cât timp ultima a eșuat. `updated_at` e ceasul telefonului și decide cine câștigă; `synced_at` e ceasul serverului și e folosit doar drept cursor.
-- **Sesiune** (`src/db/session.tsx`). Contul activ e ținut minte pe telefon, ca jurnalul să se deschidă și fără internet. Deconectarea trimite întâi ce a rămas, apoi șterge datele locale.
-- **Căutare și scanare** (`src/db/catalog.ts`, `src/db/foods.ts`). La un cod de bare: baza proprie, apoi catalogul din Supabase, apoi API-ul Open Food Facts; fără internet, produsele deja văzute. Căutarea după nume folosește funcția SQL `search_foods`, cu rezultatele din baza proprie primele.
-- **Notificări** (`src/lib/reminders.ts` face planul, `src/hooks/use-reminders.ts` îl programează). Sunt locale și se reprogramează la orice schimbare a datelor.
+- **Reading.** `useLive(key, load)` in `src/db/db.ts` reads again whenever the data changes. `key` must contain everything that affects the query. `undefined` means it is still loading.
+- **Writing.** Every user write sets `dirty = 1`, increases `updated_at` and calls `changed()`, which refreshes the screens and starts a sync. `refresh()` only refreshes the screens, for data that came from the server. Related writes go together in `transaction()`.
+- **Sync** (`src/db/sync.ts`). Photos first, then push and pull for each table. It runs at startup, when the app returns to the foreground, after writes, and every 30 s while the last attempt has failed. `updated_at` is the phone's clock and decides which change wins; `synced_at` is the server's clock and is only used as a cursor.
+- **Session** (`src/db/session.tsx`). The active account is remembered on the phone, so the diary opens offline too. Signing out sends whatever is pending first, then deletes the local data.
+- **Search and scanning** (`src/db/catalog.ts`, `src/db/foods.ts`). For a barcode: the user's own products, then the Supabase catalog, then the Open Food Facts API; offline, products already seen. Search by name uses the SQL function `search_foods`, with the user's own products listed first.
+- **Notifications** (`src/lib/reminders.ts` makes the plan, `src/hooks/use-reminders.ts` schedules it). They are local and are rescheduled whenever the data changes.
 
-## Structura
+## Structure
 
-| Loc | Ce conține |
+| Location | Contents |
 | --- | --- |
-| `src/app` | Ecranele. `_layout.tsx` încarcă fonturile și protejează rutele după sesiune |
-| `src/app/(tabs)` | Cele patru taburi și bara lor |
-| `src/db` | `db.ts` (SQLite, migrări, `useLive`), `diary.ts` (jurnal, limite, stări de zi, greutate, statistici), `foods.ts` (baza proprie, favorite, sugestii), `catalog.ts` (server și OFF), `sync.ts`, `session.tsx` |
-| `src/hooks` | `use-add-food.ts` (adăugare rapidă, copierea mesei), `use-reminders.ts`, `use-today.ts` |
-| `src/lib` | Funcții pure: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`. Excepție: `supabase.ts`, clientul |
-| `src/ui` | `kit.tsx` (componentele comune), `plate.tsx`, `icon.tsx`, `theme.ts` (culori și fonturi), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
-| `supabase/migrations` | Schema, regulile RLS, `search_foods` și alimentele simple din USDA |
-| `scripts` | Importul Open Food Facts; `off-row.ts` alege și curăță produsele |
-| `tests` | Teste Vitest |
-| `.github/workflows` | `teste.yml` la push și PR; `saptamanal.yml` pentru import și copia de siguranță |
+| `src/app` | The screens. `_layout.tsx` loads the fonts and guards the routes by session |
+| `src/app/(tabs)` | The four tabs and their tab bar |
+| `src/db` | `db.ts` (SQLite, migrations, `useLive`), `diary.ts` (diary, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `session.tsx` |
+| `src/hooks` | `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts` |
+| `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`. The exception is `supabase.ts`, the client |
+| `src/ui` | `kit.tsx` (shared components), `plate.tsx`, `icon.tsx`, `theme.ts` (colors and fonts), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
+| `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
+| `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products |
+| `tests` | Vitest tests |
+| `.github/workflows` | `teste.yml` on push and PR; `saptamanal.yml` for the weekly import and backup |
 
-## Ecrane și funcții
+## Screens and features
 
-| Rută | Fișier | Ce face |
+| Route | File | What it does |
 | --- | --- | --- |
-| `/` | `(tabs)/index.tsx` | Rezumatul zilei: săptămâna, caloriile, macronutrienții și mesele, cu „Adaugă” la fiecare |
-| `/jurnal` | `jurnal.tsx` | Jurnalul complet: farfuria și alimentele. Apăsarea pe o masă îi arată totalurile, apăsarea lungă pe un aliment pornește mutarea sau ștergerea mai multora. Tot aici se marchează o zi completă |
-| `/calendar` | `(tabs)/calendar.tsx` | Luna colorată după calorii; apăsarea pe o dată deschide ziua |
-| `/progres` | `(tabs)/progres.tsx` | Cele mai frecvente alimente din ultimele 30 de zile și intrarea spre greutate |
-| `/limita` | `(tabs)/limita.tsx` | Limita de calorii și setările |
-| `/adauga` | `adauga.tsx` | Căutare și sugestii: frecvente, masa de ieri, favorite, recente |
-| `/scaneaza` | `scaneaza.tsx` | Codul de bare, cu camera sau scris |
-| `/portie` | `portie.tsx` | Cantitatea unui aliment nou (`key`) sau din jurnal (`id`) |
-| `/produs` | `produs.tsx` | Produs propriu: nou, corectat din catalog (`din`) sau editat (`id`), cu fotografia etichetei |
-| `/baza` | `baza.tsx` | Produsele proprii: căutare, verificare, ștergere |
-| `/greutate` | `greutate.tsx` | Măsurări și grafic |
-| `/notificari`, `/exemple` | `notificari.tsx`, `exemple.tsx` | Remindere și cum arată ele |
-| `/calcul` | `calcul.tsx` | Limita propusă din profil |
-| `/inceput` | `inceput.tsx` | Alegerea limitei, dacă nu există niciuna în cont |
-| `/login`, `/parola-noua` | `login.tsx`, `parola-noua.tsx` | Conectare și resetarea parolei |
-| `/surse` | `surse.tsx` | Surse și licențe |
+| `/` | `(tabs)/index.tsx` | Day summary: the week, calories, macros and meals, with an "Adaugă" (Add) button for each meal |
+| `/jurnal` | `jurnal.tsx` | Full diary: the plate and the foods. Tapping a meal shows its totals; long-pressing a food starts moving or deleting several at once. A day is also marked complete here |
+| `/calendar` | `(tabs)/calendar.tsx` | The month, colored by calories; tapping a date opens that day |
+| `/progres` | `(tabs)/progres.tsx` | Top foods of the last 30 days, by times eaten or by calories, and the link to weight |
+| `/limita` | `(tabs)/limita.tsx` | The calorie limit and the settings |
+| `/adauga` | `adauga.tsx` | Search and suggestions: frequent foods, yesterday's meal, favorites, recent foods |
+| `/scaneaza` | `scaneaza.tsx` | Barcode, by camera or typed |
+| `/portie` | `portie.tsx` | The amount of a new food (`key`) or of one already in the diary (`id`) |
+| `/produs` | `produs.tsx` | Own product: new, corrected from the catalog (`din`) or edited (`id`), with a photo of the label |
+| `/baza` | `baza.tsx` | Own products: search, verify, delete |
+| `/greutate` | `greutate.tsx` | Weight measurements and chart |
+| `/notificari`, `/exemple` | `notificari.tsx`, `exemple.tsx` | Reminders, and what they look like |
+| `/calcul` | `calcul.tsx` | A suggested limit based on the user's profile |
+| `/inceput` | `inceput.tsx` | Choosing the limit, when the account has none yet |
+| `/login`, `/parola-noua` | `login.tsx`, `parola-noua.tsx` | Sign-in and password reset |
+| `/surse` | `surse.tsx` | Sources and licenses |
 
-Parametrii comuni sunt `zi` (`AAAA-LL-ZZ`, lipsește pentru azi) și `masa` (`mic_dejun`, `pranz`, `cina`, `gustare`). Validează-i cu `isDay` și `isMeal`. O rută nouă se adaugă și în `src/app/_layout.tsx`.
+The common parameters are `zi` (the day, `YYYY-MM-DD`, left out for today) and `masa` (the meal: `mic_dejun` breakfast, `pranz` lunch, `cina` dinner, `gustare` snack). Validate them with `isDay` and `isMeal`. A new route must also be added to `src/app/_layout.tsx`.
 
-## Reguli ale datelor
+## Data rules
 
-- Valorile nutriționale sunt la 100 g sau 100 ml. `portion()` calculează porția, iar `totals()` rotunjește caloriile pe fiecare aliment, ca totalul să fie egal cu suma afișată.
-- `food_key` arată sursa: `own:<uuid>`, `off:<cod de bare>` sau `usda:<id>`.
-- O zi este un text cu data locală, nu un moment UTC. Folosește funcțiile din `src/lib/dates.ts`.
-- Limita se aplică de la `valid_from` înainte; zilele trecute păstrează limita de atunci. `limitFor()` o alege.
-- Culorile zilei: verde până la limită inclusiv, portocaliu până la +10%, roșu peste. Marginea farfuriei are altă regulă: verde în limită, roșie imediat ce o depășești.
-- Macronutrienții țintă sunt 25% proteine, 45% carbohidrați și 30% grăsimi.
-- Gustarea nu e obligatorie. O zi trecută e incompletă dacă îi lipsește o masă principală care nu e marcată ca sărită.
-- Un cod de bare apare o singură dată în baza proprie. Codurile trec prin `normalizeBarcode`.
-- Setările notificărilor și profilul din `/calcul` stau în tabelul local `meta` și nu se sincronizează.
+- Nutrition values are per 100 g or 100 ml. `portion()` calculates the portion, and `totals()` rounds calories per food, so the total equals the sum of the numbers shown.
+- `food_key` shows the source: `own:<uuid>`, `off:<barcode>` or `usda:<id>`.
+- A day is a text with the local date, not a UTC moment. Use the functions in `src/lib/dates.ts`.
+- A limit applies from its `valid_from` onward; past days keep the limit they had. `limitFor()` picks it.
+- Day colors: green up to and including the limit, orange up to 10% over, red above that. The plate's rim follows a different rule: green within the limit, red as soon as it is exceeded.
+- Macro targets are 25% protein, 45% carbs and 30% fat.
+- The snack is optional. A past day is incomplete if it lacks a main meal that is not marked as skipped, unless the day itself was marked complete.
+- A barcode appears only once among the user's own products. Barcodes go through `normalizeBarcode`.
+- Notification settings and the profile from `/calcul` live in the local `meta` table and are not synced.
 
-### Un tabel sau o coloană sincronizată nouă
+### Adding a synced table or column
 
-1. O migrare nouă la finalul listei `MIGRATIONS` din `src/db/db.ts`; cele vechi nu se modifică.
-2. Numele tabelului în `SYNCED_TABLES`, tot acolo.
-3. Tabelul și coloanele în `TABLES` din `src/db/sync.ts`.
-4. O migrare SQL nouă în `supabase/migrations`, cu RLS, `grant`, triggerul `sync_stamp` și indexul pe `(user_id, synced_at)`. Se aplică pe server înainte de instalarea versiunii noi.
-5. Pentru un tabel nou, lista și numărul de tabele verificate la copia de siguranță din `saptamanal.yml`.
+1. Add a new migration at the end of `MIGRATIONS` in `src/db/db.ts`; never change the old ones.
+2. For a new table, add its name to `SYNCED_TABLES` in the same file.
+3. Add the table and its columns to `TABLES` in `src/db/sync.ts`.
+4. Add a new SQL migration in `supabase/migrations`. A new table needs RLS, an explicit `grant`, the `sync_stamp` trigger and an index on `(user_id, synced_at)`. Apply it on the server before installing the new app version.
+5. For a new table, update the backup in `saptamanal.yml`: both the table list and the expected number of tables.
 
-## Interfața
+## Interface
 
-- Folosește componentele din `src/ui/kit.tsx` (`Screen`, `Header`, `T`, `Button`, `Field`, `Chip`, `Segmented`, `Row`, `Note`) și culorile din `C`. Aplicația are doar temă deschisă.
-- Orice text trece prin `T`: 14 implicit, 12 pentru detalii. Fontul e Rubik, cu câte un fișier pentru fiecare grosime (400, 500, 600).
-- În `T`, `fontVariant` pentru textul fără cifre este `[]`, nu `undefined`. Cu `undefined`, Android închide aplicația când un text cu cifre devine unul fără.
-- Numerele se scriu cu `int`, `dec` și `count` din `src/lib/format.ts`, în format românesc.
-- Ștergerile, mutările și adăugările rapide arată un mesaj cu „Anulează” (`showToast`).
-- Butoanele doar cu iconiță au `label` pentru cititorul de ecran, iar elementele apăsabile au `accessibilityRole`.
-- Elementele mici primesc `hitSlop`, ca să fie ușor de atins.
+- Use the components in `src/ui/kit.tsx` (`Screen`, `Header`, `T`, `Button`, `Field`, `Chip`, `Segmented`, `Row`, `Note`) and the colors in `C`. The app only has a light theme.
+- All text goes through `T`: size 14 by default, 12 for details. The font is Rubik, with one file per weight (400, 500, 600).
+- In `T`, `fontVariant` for text without digits is `[]`, not `undefined`. With `undefined`, Android crashes the app when a text with digits changes to one without.
+- Format numbers with `int`, `dec` and `count` from `src/lib/format.ts`, which use the Romanian format.
+- Deleting, moving and quick-adding show a message with "Anulează" (Undo), through `showToast`.
+- Icon-only buttons have a `label` for screen readers, and pressable elements have an `accessibilityRole`.
+- Small controls get a `hitSlop`, so they are easy to tap.
 
-Actualizează acest fișier când se schimbă rutele, tabelele sau fluxul datelor.
+Update this file when the routes, the tables or the data flow change.
