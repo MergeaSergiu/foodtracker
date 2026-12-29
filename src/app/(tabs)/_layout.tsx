@@ -37,8 +37,10 @@ export default function TabsLayout() {
                 key={route.key} accessibilityRole="tab" accessibilityState={{ selected: on }}
                 // „Azi” duce mereu la ziua curentă, chiar dacă era deschisă altă zi.
                 onPress={() => (route.name === 'index' ? router.navigate({ pathname: '/', params: { zi: undefined } }) : navigateToTab(route.key))}
-                style={{ flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
-                <T w={on ? 600 : 400} color={on ? C.blue : C.navy} numberOfLines={1}>{NAMES[route.name]}</T>
+                style={{ flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+                {/* Aceeași liniuță ca pe marginea farfuriei. */}
+                <View style={{ width: 14, height: 2.5, borderRadius: 2, backgroundColor: on ? C.blue : 'transparent' }} />
+                <T size={12} w={on ? 600 : 400} color={on ? C.blue : C.navy} numberOfLines={1}>{NAMES[route.name]}</T>
               </Pressable>
             );
           })}

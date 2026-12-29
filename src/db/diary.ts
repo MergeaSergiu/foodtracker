@@ -40,6 +40,16 @@ export async function updateEntry(id: string, meal: Meal, qty: number) {
   changed();
 }
 
+/** Fiecare aliment cu masa lui, ca „Anulează” să le pună înapoi și când veneau din mese diferite. */
+export async function moveEntries(moves: { id: string; meal: Meal }[]) {
+  await transaction(async () => {
+    for (const { id, meal } of moves) {
+      await run('update diary_entries set meal = ?, dirty = 1, updated_at = max(?, updated_at + 1) where id = ?', meal, Date.now(), id);
+    }
+  });
+  changed();
+}
+
 export async function setEntriesDeleted(ids: string[], deleted: boolean) {
   await transaction(async () => {
     for (const id of ids) {

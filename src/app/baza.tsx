@@ -58,7 +58,7 @@ export default function ProductsScreen() {
           <Chip key={id} label={`${label} ${count(id)}`} on={filter === id} onPress={() => setFilter(id)} />
         ))}
       </View>
-      {products && !all.length && <T style={{ lineHeight: 24, paddingVertical: 8 }}>Încă nu ai produse proprii. Apar aici când completezi un produs lipsă sau îl corectezi pe unul din catalog.</T>}
+      {products && !all.length && <T style={{ lineHeight: 20, paddingVertical: 8 }}>Încă nu ai produse proprii. Apar aici când completezi un produs lipsă sau îl corectezi pe unul din catalog.</T>}
       {all.length > 0 && !shown.length && <T style={{ paddingVertical: 8 }}>Niciun produs nu se potrivește.</T>}
       {shown.map((p) => {
         const ok = p.status === 'verificat';
@@ -66,17 +66,17 @@ export default function ProductsScreen() {
           <View key={p.id} style={s.card}>
             <Pressable accessibilityRole="button" accessibilityHint="Editează" onPress={() => router.push({ pathname: '/produs', params: { id: p.id } })} style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <T size={16} w={500}>{p.name}</T>
-                <T size={14} color={C.ink}>{[p.brand, p.barcode ?? 'fără cod de bare'].filter(Boolean).join(', ')}</T>
-                <T size={14}>{dec(p.kcal)} kcal la 100 {p.unit}</T>
+                <T size={14} w={500}>{p.name}</T>
+                <T size={12} color={C.ink}>{[p.brand, p.barcode ?? 'fără cod de bare'].filter(Boolean).join(', ')}</T>
+                <T size={12}>{dec(p.kcal)} kcal la 100 {p.unit}</T>
               </View>
-              <View style={[s.badge, { backgroundColor: ok ? C.green : C.amber }]}><T size={14} w={500}>{ok ? 'Verificat' : 'De verificat'}</T></View>
+              <View style={[s.badge, { backgroundColor: ok ? C.green : C.amber }]}><T size={12} w={500}>{ok ? 'Verificat' : 'De verificat'}</T></View>
             </Pressable>
-            {!ok && !energyFits(p.kcal, p) && <T size={14} w={500} color={C.redInk}>Energia nu se potrivește, din macronutrienți rezultă {kcalFromMacros(p)} kcal</T>}
+            {!ok && !energyFits(p.kcal, p) && <T size={12} w={500} color={C.redInk}>Energia nu se potrivește, din macronutrienți rezultă {kcalFromMacros(p)} kcal</T>}
             {p.photo_path && <LabelPhoto path={p.photo_path} />}
             {asking === p.id ? (
               <>
-                <T size={14}>Dispare din căutare și din scanare. Jurnalul rămâne neschimbat.</T>
+                <T size={12}>Dispare din căutare și din scanare. Jurnalul rămâne neschimbat.</T>
                 <View style={s.actions}>
                   <Button small kind="danger" style={{ flex: 1 }} label="Da, șterge" onPress={() => remove(p)} />
                   <Button small kind="outline" style={{ flex: 1 }} label="Renunță" onPress={() => setAsking(null)} />
@@ -93,7 +93,7 @@ export default function ProductsScreen() {
           </View>
         );
       })}
-      {imported && <T size={14} color={C.ink} style={{ marginTop: 'auto' }}>Open Food Facts, actualizat pe {imported}</T>}
+      {imported && <T size={12} color={C.ink} style={{ marginTop: 'auto' }}>Open Food Facts, actualizat pe {imported}</T>}
     </Screen>
   );
 }

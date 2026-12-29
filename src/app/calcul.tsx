@@ -35,7 +35,7 @@ function ProfileForm({ initial }: { initial: Form }) {
   };
   return (
     <Screen
-      top={<><Header title="Calculează din profil" /><T style={{ lineHeight: 24 }}>Datele rămân pe telefon. Rezultatul e o estimare pentru menținerea greutății și îl poți schimba.</T></>}
+      top={<><Header title="Calculează din profil" /><T style={{ lineHeight: 20 }}>Datele rămân pe telefon. Rezultatul e o estimare pentru menținerea greutății și îl poți schimba.</T></>}
       footer={<Button label={result ? `Folosește ${int(result)} kcal` : 'Completează datele'} disabled={!result} onPress={use} />}>
       <Segmented value={form.sex} onChange={(sex) => set({ sex })} options={[{ value: 'm', label: 'Bărbat' }, { value: 'f', label: 'Femeie' }]} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -50,8 +50,8 @@ function ProfileForm({ initial }: { initial: Form }) {
           <Pressable
             key={a.factor} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => set({ activity: a.factor })}
             style={{ borderRadius: 12, borderWidth: 1.5, borderColor: on ? C.navy : C.line, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: on ? C.sky : C.white }}>
-            <T size={16} w={on ? 600 : 500}>{a.name}</T>
-            <T size={14} color={C.ink}>{a.hint}</T>
+            <T size={14} w={on ? 600 : 500}>{a.name}</T>
+            <T size={12} color={C.ink}>{a.hint}</T>
           </Pressable>
         );
       })}

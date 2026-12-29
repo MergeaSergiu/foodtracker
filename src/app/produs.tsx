@@ -99,7 +99,7 @@ function ProductForm({ own, draft: initial, incomplete, params }: { own: Product
   return (
     <Screen
       gap={8}
-      top={<><Header title={title} /><T style={{ lineHeight: 24 }}>{intro}</T></>}
+      top={<><Header title={title} /><T style={{ lineHeight: 20 }}>{intro}</T></>}
       footer={
         <>
           {error !== '' && <Note tone="warn">{error}</Note>}
@@ -119,8 +119,8 @@ function ProductForm({ own, draft: initial, incomplete, params }: { own: Product
       </View>
       {values && (
         <View accessibilityLiveRegion="polite">
-          <T size={16} w={500} color={fits ? C.blue : C.redInk}>{fits ? 'Valorile se potrivesc' : 'Verifică cifrele de pe etichetă'}</T>
-          <T size={14} color={C.ink}>Din macronutrienți rezultă {int(kcalFromMacros(values))} kcal.{fits ? '' : ' La alcool și la fibre multe, diferența e normală.'}</T>
+          <T size={14} w={500} color={fits ? C.blue : C.redInk}>{fits ? 'Valorile se potrivesc' : 'Verifică cifrele de pe etichetă'}</T>
+          <T size={12} color={C.ink}>Din macronutrienți rezultă {int(kcalFromMacros(values))} kcal.{fits ? '' : ' La alcool și la fibre multe, diferența e normală.'}</T>
         </View>
       )}
       {d.photo ? (
@@ -131,11 +131,11 @@ function ProductForm({ own, draft: initial, incomplete, params }: { own: Product
         </View>
       ) : (
         <Pressable accessibilityRole="button" onPress={async () => { const photo = await takePhoto(); if (photo) set({ photo }); }} style={s.camera}>
-          <Icon name="camera" color={C.navy} size={28} />
-          <T size={16} w={500}>{own?.photo_path ? 'Înlocuiește fotografia etichetei' : 'Fotografiază eticheta'}</T>
+          <Icon name="camera" color={C.navy} size={20} />
+          <T size={14} w={500}>{own?.photo_path ? 'Înlocuiește fotografia etichetei' : 'Fotografiază eticheta'}</T>
         </Pressable>
       )}
-      {!own && <T size={14} color={C.ink} style={{ lineHeight: 20 }}>Se salvează în baza ta de produse, marcat „de verificat”. Fotografia e opțională și îți rămâne ca dovadă.</T>}
+      {!own && <T size={12} color={C.ink} style={{ lineHeight: 20 }}>Se salvează în baza ta de produse, marcat „de verificat”. Fotografia e opțională și îți rămâne ca dovadă.</T>}
     </Screen>
   );
 }
@@ -144,5 +144,5 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   half: { flexBasis: '45%', flexGrow: 1 },
   photo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  camera: { minHeight: 72, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  camera: { minHeight: 56, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
 });

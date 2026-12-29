@@ -25,7 +25,7 @@ export default function AddScreen() {
     <Screen
       top={
         <>
-          <Header title={mealOf(meal).add} right={left !== undefined && <T size={14} w={500}>{int(Math.abs(left))} {left >= 0 ? 'libere' : 'peste'}</T>} />
+          <Header title={mealOf(meal).add} right={left !== undefined && <T size={12} w={500}>{int(Math.abs(left))} {left >= 0 ? 'libere' : 'peste'}</T>} />
           <Search value={query} onChange={setQuery} placeholder="Caută un aliment" />
           <Button label="Scanează codul de bare" icon="scan" onPress={() => router.push({ pathname: '/scaneaza', params: { zi: day, masa: meal } })} style={{ marginTop: 8 }} />
         </>
@@ -88,7 +88,7 @@ function Suggestions({ day, meal }: { day: string; meal: Meal }) {
     <FoodRow key={food.key} food={food} qty={qty} detail={`${dec(qty)} ${food.unit}`} onOpen={() => openFood(food, day, meal)} onAdd={() => quickAdd(food, day, meal, qty)} />
   ));
   if (!frequent.length && !favorites.length && !recent.length && !yesterday.length) {
-    return <T color={C.ink} style={{ lineHeight: 24 }}>Caută un aliment sau scanează un ambalaj. După câteva zile, aici apar alimentele pe care le mănânci des.</T>;
+    return <T color={C.ink} style={{ lineHeight: 20 }}>Caută un aliment sau scanează un ambalaj. După câteva zile, aici apar alimentele pe care le mănânci des.</T>;
   }
   return (
     <>
@@ -107,11 +107,11 @@ function Suggestions({ day, meal }: { day: string; meal: Meal }) {
 function FoodRow({ food, qty, detail, onOpen, onAdd }: { food: Food; qty: number; detail: string; onOpen: () => void; onAdd: () => void }) {
   const info = [food.brand, food.kcal === null ? 'fără valori, se completează' : detail].filter(Boolean).join(', ');
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52 }}>
       <Pressable accessibilityRole="button" accessibilityHint="Alege porția" onPress={onOpen} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
         <View style={{ flex: 1 }}>
-          <T size={16} w={500} numberOfLines={2}>{food.name}</T>
-          <T size={14} color={C.ink} numberOfLines={1}>{info}</T>
+          <T size={14} w={500} numberOfLines={2}>{food.name}</T>
+          <T size={12} color={C.ink} numberOfLines={1}>{info}</T>
         </View>
         <T w={500}>{food.kcal === null ? '?' : int(portion(food.kcal, qty))}</T>
       </Pressable>
@@ -122,10 +122,10 @@ function FoodRow({ food, qty, detail, onOpen, onAdd }: { food: Food; qty: number
 
 function YesterdayRow({ entries, name, onAdd }: { entries: Entry[]; name: string; onAdd: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52 }}>
       <View style={{ flex: 1 }}>
-        <T size={16} w={500}>{name} de ieri</T>
-        <T size={14} color={C.ink} numberOfLines={1}>{count(entries.length, 'aliment', 'alimente')}: {entries.map((e) => e.name).join(', ')}</T>
+        <T size={14} w={500}>{name} de ieri</T>
+        <T size={12} color={C.ink} numberOfLines={1}>{count(entries.length, 'aliment', 'alimente')}: {entries.map((e) => e.name).join(', ')}</T>
       </View>
       <T w={500}>{int(totals(entries).kcal)}</T>
       <IconButton name="plus" label={`Copiază ${name} de ieri`} bg={C.pale} onPress={onAdd} />

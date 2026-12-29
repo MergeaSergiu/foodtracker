@@ -44,9 +44,9 @@ export default function WeightScreen() {
       {recent.length > 1 && <Chart data={recent} />}
       {recent.length > 0 && <H2>Măsurări</H2>}
       {recent.toReversed().map((w) => (
-        <View key={w.day} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
+        <View key={w.day} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 42 }}>
           <T style={{ flex: 1 }}>{label(w.day)} {parseDay(w.day).getFullYear()}</T>
-          <T size={16} w={500}>{dec(w.kg)} kg</T>
+          <T size={14} w={500}>{dec(w.kg)} kg</T>
           <IconButton name="trash" label={`Șterge măsurarea din ${label(w.day)}`} color={C.ink} onPress={() => remove(w)} />
         </View>
       ))}
@@ -69,7 +69,7 @@ function Chart({ data }: { data: Weight[] }) {
   const change = last.kg - first.kg;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Greutatea de la ${dec(first.kg)} la ${dec(last.kg)} kg`} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-      <T size={16} w={500}>{Math.abs(change) < 0.05 ? 'La fel ca la început' : `${change > 0 ? '+' : '−'}${dec(Math.abs(change))} kg din ${label(first.day)}`}</T>
+      <T size={14} w={500}>{Math.abs(change) < 0.05 ? 'La fel ca la început' : `${change > 0 ? '+' : '−'}${dec(Math.abs(change))} kg din ${label(first.day)}`}</T>
       {width > 0 && (
         <Svg width={width} height={HEIGHT}>
           {[middle + half, middle - half].map((kg) => <Line key={kg} x1={0} x2={width} y1={y(kg)} y2={y(kg)} stroke={C.pale} strokeWidth={1} />)}
@@ -78,8 +78,8 @@ function Chart({ data }: { data: Weight[] }) {
         </Svg>
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T size={14} color={C.ink}>{label(first.day)}, {dec(first.kg)} kg</T>
-        <T size={14} color={C.ink}>{label(last.day)}, {dec(last.kg)} kg</T>
+        <T size={12} color={C.ink}>{label(first.day)}, {dec(first.kg)} kg</T>
+        <T size={12} color={C.ink}>{label(last.day)}, {dec(last.kg)} kg</T>
       </View>
     </View>
   );

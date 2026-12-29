@@ -1,6 +1,4 @@
-import {
-  BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold, useFonts,
-} from '@expo-google-fonts/bricolage-grotesque';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -50,7 +48,9 @@ function Screens() {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    BricolageGrotesque_400Regular, BricolageGrotesque_500Medium, BricolageGrotesque_600SemiBold,
+    Rubik_400Regular: require('@/ui/fonts/Rubik_400Regular.ttf'),
+    Rubik_500Medium: require('@/ui/fonts/Rubik_500Medium.ttf'),
+    Rubik_600SemiBold: require('@/ui/fonts/Rubik_600SemiBold.ttf'),
   });
   useEffect(() => {
     if (!isConfigured) SplashScreen.hideAsync();
@@ -59,8 +59,8 @@ export default function RootLayout() {
   if (!isConfigured) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 32, gap: 12, backgroundColor: C.sky }}>
-        <T size={26} w={600}>Lipsește configurarea</T>
-        <T style={{ lineHeight: 24 }}>Completează EXPO_PUBLIC_SUPABASE_URL și EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, apoi repornește aplicația. Pașii sunt în README.</T>
+        <T size={20} w={600}>Lipsește configurarea</T>
+        <T style={{ lineHeight: 20 }}>Completează EXPO_PUBLIC_SUPABASE_URL și EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, apoi repornește aplicația. Pașii sunt în README.</T>
       </View>
     );
   }

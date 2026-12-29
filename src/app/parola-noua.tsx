@@ -27,7 +27,7 @@ export default function NewPasswordScreen() {
 
   return (
     <Screen
-      top={<T size={26} w={600} accessibilityRole="header">Alege o parolă nouă</T>}
+      top={<T size={20} w={600} accessibilityRole="header">Alege o parolă nouă</T>}
       footer={
         state === 'invalid'
           ? <Button label="Înapoi" onPress={() => router.replace('/')} />
