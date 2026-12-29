@@ -51,7 +51,7 @@ export default function LimitScreen() {
       gap={8}
       top={
         <>
-          <T size={26} w={600} accessibilityRole="header">Limita ta de calorii</T>
+          <T size={20} w={600} accessibilityRole="header">Limita ta de calorii</T>
           <T>O singură limită, valabilă în fiecare zi</T>
           <LimitStepper kcal={kcal} onChange={edit} />
           {kcal !== saved && <Button label="Salvează limita" onPress={save} />}
@@ -64,7 +64,7 @@ export default function LimitScreen() {
       <Row label="Surse și licențe" onPress={() => router.push('/surse')} />
       <Row label="Sincronizare" detail={syncText} onPress={() => sync().then((ok) => showToast(ok ? 'Totul e salvat în cont' : 'Nu am putut sincroniza. Verifică internetul.'))} />
       <Row label="Ieși din cont" detail={account?.email} onPress={() => leave()} />
-      <T size={13} color={C.ink}>Zilele trecute păstrează limita de atunci</T>
+      <T size={12} color={C.ink}>Zilele trecute păstrează limita de atunci</T>
     </Screen>
   );
 }

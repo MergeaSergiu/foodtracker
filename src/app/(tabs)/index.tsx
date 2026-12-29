@@ -1,17 +1,19 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLive } from '@/db/db';
-import { type Entry, getStatus, limitFor, listDay, listGoals, setStatus } from '@/db/diary';
+import { type Entry, getStatus, limitFor, listDay, listGoals, moveEntries, setEntriesDeleted, setStatus } from '@/db/diary';
 import { useToday } from '@/hooks/use-today';
 import { addDays, dayTitle, isDay } from '@/lib/dates';
-import { dec, int } from '@/lib/format';
+import { count, dec, int } from '@/lib/format';
 import { type DayStatus, type Macro, MACROS, macroGoals, MAIN_MEALS, type Meal, MEALS, mealOf, missingMeals, portion, totals } from '@/lib/nutrition';
+import { Icon } from '@/ui/icon';
 import { Button, IconButton, LinkButton, Segmented, T } from '@/ui/kit';
 import { Plate } from '@/ui/plate';
 import { C } from '@/ui/theme';
+import { showToast } from '@/ui/toast';
 
 type Mode = 'mese' | 'macro';
 
@@ -22,28 +24,88 @@ export default function DayScreen() {
   const insets = useSafeAreaInsets();
   const data = useLive(`day:${day}`, async () => ({ entries: await listDay(day), status: await getStatus(day), limit: limitFor(await listGoals(), day) }));
 
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Alimentele alese pentru mutare sau ștergere. Apăsarea lungă începe alegerea, iar golirea ei o încheie.
+  const [picked, setPicked] = useState<string[]>([]);
+  const chosen = (data?.entries ?? []).filter((e) => picked.includes(e.id));
+  const choosing = chosen.length > 0;
+  const pick = (id: string) => setPicked((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
+  useFocusEffect(useCallback(() => () => setPicked([]), []));
+  useEffect(() => {
+    if (!choosing) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPicked([]);
+      return true;
+    });
+    return () => back.remove();
+  }, [choosing]);
+  const move = async (meal: Meal) => {
+    const moving = chosen.filter((e) => e.meal !== meal);
+    setPicked([]);
+    await moveEntries(moving.map((e) => ({ id: e.id, meal })));
+    const to = mealOf(meal).add.slice('Adaugă '.length);
+    showToast(moving.length === 1 ? `${moving[0].name}, mutat ${to}` : `${count(moving.length, 'aliment mutat', 'alimente mutate')} ${to}`, {
+      label: 'Anulează', onPress: () => void moveEntries(moving.map((e) => ({ id: e.id, meal: e.meal }))),
+    });
+  };
+
+  const remove = async () => {
+    const ids = chosen.map((e) => e.id);
+    setPicked([]);
+    await setEntriesDeleted(ids, true);
+    showToast(ids.length === 1 ? `${chosen[0].name} a fost șters` : count(ids.length, 'aliment șters', 'alimente șterse'), {
+      label: 'Anulează', onPress: () => void setEntriesDeleted(ids, false),
+    });
+  };
+
   const go = (n: number) => {
+    setPicked([]);
     const next = addDays(day, n);
     router.setParams({ zi: next === today ? undefined : next });
   };
   return (
     <View style={{ flex: 1, backgroundColor: C.white }}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} style={{ backgroundColor: C.sky }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ flexGrow: 1 }} style={{ backgroundColor: C.sky }}>
         <View style={[s.header, { paddingTop: insets.top + 8 }]}>
           <IconButton name="back" label="Ziua anterioară" onPress={() => go(-1)} />
-          <T size={22} w={600} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={s.title}>{dayTitle(day, today)}</T>
+          <T size={18} w={600} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={s.title}>{dayTitle(day, today)}</T>
           <IconButton name="next" label="Ziua următoare" onPress={() => go(1)} />
         </View>
-        {data ? <DayBody key={day} day={day} today={today} entries={data.entries} status={data.status} limit={data.limit ?? 2000} /> : <View style={s.sheet} />}
+        {data ? <DayBody key={day} day={day} today={today} entries={data.entries} status={data.status} limit={data.limit ?? 2000} picked={choosing ? picked : []} onPick={pick} onDetails={() => scroll.current?.scrollTo({ y: 0 })} /> : <View style={s.sheet} />}
       </ScrollView>
       <View style={s.scan}>
-        <Button label="Scanează" icon="scan" onPress={() => router.push({ pathname: '/scaneaza', params: { zi: day } })} />
+        {choosing ? (
+          <>
+            <View style={s.moveHead}>
+              <T w={600} style={{ flex: 1 }} accessibilityLiveRegion="polite">Mută {count(chosen.length, 'aliment', 'alimente')} la</T>
+              <LinkButton label="Șterge" color={C.redInk} onPress={remove} />
+              <LinkButton label="Renunță" onPress={() => setPicked([])} />
+            </View>
+            <View style={s.moveTo}>
+              {MEALS.map((m) => {
+                const here = chosen.every((e) => e.meal === m.id);
+                return (
+                  <Pressable
+                    key={m.id} accessibilityRole="button" accessibilityState={{ disabled: here }} accessibilityLabel={`Mută la ${m.name}`} disabled={here} onPress={() => move(m.id)}
+                    style={({ pressed }) => [s.target, { opacity: here ? 0.4 : pressed ? 0.6 : 1 }]}>
+                    <View style={[s.dot, { backgroundColor: m.color }]} />
+                    <T w={500} numberOfLines={1}>{m.name}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        ) : (
+          <Button label="Scanează" icon="scan" onPress={() => router.push({ pathname: '/scaneaza', params: { zi: day } })} />
+        )}
       </View>
     </View>
   );
 }
 
-function DayBody({ day, today, entries, status, limit }: { day: string; today: string; entries: Entry[]; status: DayStatus; limit: number }) {
+function DayBody({ day, today, entries, status, limit, picked, onPick, onDetails }: {
+  day: string; today: string; entries: Entry[]; status: DayStatus; limit: number; picked: string[]; onPick: (id: string) => void; onDetails: () => void;
+}) {
   const [mode, setMode] = useState<Mode>('mese');
   const [selected, setSelected] = useState<string | null>(null);
   const select = (next: Mode, id: string) => {
@@ -68,8 +130,8 @@ function DayBody({ day, today, entries, status, limit }: { day: string; today: s
   const left = limit - total.kcal;
   let big = int(Math.abs(left));
   let small = left >= 0 ? 'libere' : 'peste';
-  let info = 'Atinge o felie sau un macronutrient';
-  let info2 = 'O liniuță de pe margine înseamnă 100 kcal';
+  let info = `${int(total.kcal)} din ${int(limit)} kcal`;
+  let info2 = 'Atinge o felie. O liniuță înseamnă 100 kcal';
   if (macro) {
     big = int(total[macro.id]);
     small = `g ${macro.short.toLowerCase()}`;
@@ -95,7 +157,7 @@ function DayBody({ day, today, entries, status, limit }: { day: string; today: s
 
   return (
     <>
-      <View style={{ paddingHorizontal: 24 }}>
+      <View style={{ paddingHorizontal: 20 }}>
         <Segmented
           bg={C.tint} value={mode} onChange={(v) => { setMode(v); setSelected(null); }}
           options={[{ value: 'mese', label: 'Mese' }, { value: 'macro', label: 'Macronutrienți' }]}
@@ -103,7 +165,7 @@ function DayBody({ day, today, entries, status, limit }: { day: string; today: s
       </View>
       <View style={s.plateRow}>
         <Plate
-          size={184} slices={slices} limit={limit} selected={selected} big={big} small={small} onSelect={(id) => select(mode, id)}
+          size={172} slices={slices} limit={limit} selected={selected} big={big} small={small} onSelect={(id) => select(mode, id)}
           alt={`Farfurie: ${int(total.kcal)} din ${int(limit)} kcal`}
         />
         <View style={s.macros}>
@@ -112,8 +174,8 @@ function DayBody({ day, today, entries, status, limit }: { day: string; today: s
               key={m.id} accessibilityRole="button" accessibilityState={{ selected: macro?.id === m.id }} onPress={() => select('macro', m.id)}
               style={[s.macro, macro?.id === m.id && { backgroundColor: C.white }]}>
               <View style={s.between}>
-                <T size={14}>{m.short}</T>
-                <T size={14} w={500}>{int(total[m.id])} / {goals[m.id]} g</T>
+                <T size={12}>{m.short}</T>
+                <T size={12} w={500}>{int(total[m.id])} / {goals[m.id]} g</T>
               </View>
               <View style={s.track}><View style={[s.bar, { backgroundColor: m.color, width: `${Math.min(100, (total[m.id] / goals[m.id]) * 100)}%` }]} /></View>
             </Pressable>
@@ -123,18 +185,20 @@ function DayBody({ day, today, entries, status, limit }: { day: string; today: s
       <View style={s.sheet}>
         <View accessibilityLiveRegion="polite" style={s.info}>
           <T w={500}>{info}</T>
-          <T size={14} color={C.ink} numberOfLines={2}>{info2}</T>
+          <T size={12} color={C.ink} numberOfLines={2}>{info2}</T>
         </View>
         {byMeal.map((m) => (
           <MealSection
             key={m.id} day={day} meal={m.id} entries={m.entries} macro={macro?.id} kcal={m.total.kcal} grams={macro ? m.total[macro.id] : 0}
-            missing={missing.includes(m.id)}
+            missing={missing.includes(m.id)} picked={picked} onPick={onPick}
+            selected={meal?.id === m.id} onSelect={() => { select('mese', m.id); onDetails(); }}
             skipped={past && m.entries.length === 0 && MAIN_MEALS.includes(m.id) ? (status.skipped.includes(m.id) ? 'masa' : status.complete ? 'zi' : undefined) : undefined}
             onSkip={() => setStatus(day, { ...status, skipped: [...status.skipped, m.id] })}
             onUndo={() => setStatus(day, { complete: false, skipped: status.skipped.filter((x) => x !== m.id) })}
           />
         ))}
-        {unknown && <T size={14} color={C.ink}>Unele produse nu au toți macronutrienții, deci gramele zilei pot fi mai mari.</T>}
+        {entries.length > 0 && !picked.length && <T size={12} color={C.ink}>Apasă pe un aliment ca să-l modifici sau să-l ștergi. Ține apăsat ca să-l muți</T>}
+        {unknown && <T size={12} color={C.ink}>Unele produse nu au toți macronutrienții, deci gramele zilei pot fi mai mari.</T>}
         {missing.length > 0 && <Button kind="outline" label="Marchează ziua completă" onPress={() => setStatus(day, { ...status, complete: true })} />}
       </View>
     </>
@@ -143,32 +207,45 @@ function DayBody({ day, today, entries, status, limit }: { day: string; today: s
 
 const amount = (e: Entry, macro: Macro) => portion(e[macro] ?? 0, e.qty);
 
-function MealSection({ day, meal, entries, macro, kcal, grams, missing, skipped, onSkip, onUndo }: {
+function MealSection({ day, meal, entries, macro, kcal, grams, missing, skipped, picked, selected, onPick, onSelect, onSkip, onUndo }: {
   day: string; meal: Meal; entries: Entry[]; macro?: Macro; kcal: number; grams: number;
-  missing: boolean; skipped?: 'masa' | 'zi'; onSkip: () => void; onUndo: () => void;
+  missing: boolean; skipped?: 'masa' | 'zi'; picked: string[]; selected: boolean; onPick: (id: string) => void; onSelect: () => void; onSkip: () => void; onUndo: () => void;
 }) {
   const m = mealOf(meal);
   const add = () => router.push({ pathname: '/adauga', params: { zi: day, masa: meal } });
   return (
     <View style={[s.meal, missing && s.missing]}>
       <View style={s.mealHead}>
-        <View style={[s.dot, { backgroundColor: entries.length ? m.color : C.white }]} />
-        <T size={18} w={600} style={{ flex: 1 }} accessibilityRole="header">{m.name}</T>
-        <T size={18} w={600}>{macro ? `${dec(grams)} g` : int(kcal)}</T>
+        <Pressable
+          accessibilityRole="button" accessibilityState={{ selected }} accessibilityHint="Arată caloriile și macronutrienții mesei" disabled={picked.length > 0} onPress={onSelect}
+          style={({ pressed }) => [s.mealName, pressed && { opacity: 0.6 }]}>
+          <View style={[s.dot, { backgroundColor: entries.length ? m.color : C.white }]} />
+          <T size={15} w={600} color={selected ? C.blue : C.navy} style={{ flex: 1 }}>{m.name}</T>
+          {entries.length > 0 || missing
+            ? <T size={15} w={600}>{macro ? `${dec(grams)} g` : int(kcal)}</T>
+            : !skipped && <T size={12} color={C.ink}>Nimic încă</T>}
+        </Pressable>
         <IconButton name="plus" label={m.add} bg={C.pale} onPress={add} />
       </View>
-      {entries.map((e) => (
-        <Pressable
-          key={e.id} accessibilityRole="button" accessibilityHint="Schimbă porția sau șterge"
-          onPress={() => router.push({ pathname: '/portie', params: { id: e.id } })} style={({ pressed }) => [s.entry, pressed && { opacity: 0.6 }]}>
-          <T style={{ flex: 1 }} numberOfLines={2}>{e.name} <T size={14} color={C.ink}>{dec(e.qty)} {e.unit}</T></T>
-          <T w={500}>{macro ? (e[macro] === null ? '?' : `${dec(amount(e, macro))} g`) : int(portion(e.kcal, e.qty))}</T>
-        </Pressable>
-      ))}
-      {!entries.length && !missing && (
+      {entries.map((e) => {
+        const on = picked.includes(e.id);
+        const choosing = picked.length > 0;
+        return (
+          <Pressable
+            key={e.id} accessibilityRole={choosing ? 'checkbox' : 'button'} accessibilityState={choosing ? { checked: on } : undefined}
+            accessibilityHint={choosing ? undefined : 'Schimbă porția sau șterge. Ține apăsat ca să-l muți la altă masă'}
+            onPress={() => (choosing ? onPick(e.id) : router.push({ pathname: '/portie', params: { id: e.id } }))}
+            onLongPress={() => onPick(e.id)} delayLongPress={350} style={({ pressed }) => [s.entry, on && s.picked, pressed && { opacity: 0.6 }]}>
+            {choosing && <View style={[s.check, on && { backgroundColor: C.navy }]}>{on && <Icon name="check" color={C.white} size={12} />}</View>}
+            <T style={{ flex: 1 }} numberOfLines={2}>{e.name} <T size={12} color={C.ink}>{dec(e.qty)} {e.unit}</T></T>
+            <T w={500}>{macro ? (e[macro] === null ? '?' : `${dec(amount(e, macro))} g`) : int(portion(e.kcal, e.qty))}</T>
+          </Pressable>
+        );
+      })}
+      {skipped && (
         <View style={[s.entry, { minHeight: 32 }]}>
-          <T color={C.ink} style={{ flex: 1 }}>{skipped === 'masa' ? 'Masă sărită' : skipped === 'zi' ? 'Nimic, zi completă' : 'Nimic încă'}</T>
-          {skipped && <LinkButton label="Anulează" onPress={onUndo} />}
+          <T color={C.ink} style={{ flex: 1 }}>{skipped === 'masa' ? 'Masă sărită' : 'Nimic, zi completă'}</T>
+          <LinkButton label="Anulează" onPress={onUndo} />
         </View>
       )}
       {missing && (
@@ -186,16 +263,22 @@ const s = StyleSheet.create({
   title: { flex: 1, textAlign: 'center' },
   plateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 16, paddingVertical: 16 },
   macros: { flex: 1, minWidth: 0, gap: 4 },
-  macro: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, minHeight: 50, justifyContent: 'center', gap: 8 },
+  macro: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, minHeight: 44, justifyContent: 'center', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
-  track: { height: 8, borderRadius: 4, backgroundColor: C.track, overflow: 'hidden' },
-  bar: { height: 8, borderRadius: 4 },
-  sheet: { flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16, gap: 8 },
-  info: { minHeight: 56, paddingBottom: 12, borderBottomWidth: 1, borderColor: C.line, justifyContent: 'center' },
+  track: { height: 6, borderRadius: 3, backgroundColor: C.track, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: 3 },
+  sheet: { flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, gap: 8 },
+  info: { minHeight: 44, paddingBottom: 10, borderBottomWidth: 1, borderColor: C.line, justifyContent: 'center' },
   meal: { paddingBottom: 4 },
   missing: { backgroundColor: C.amber, borderRadius: 16, marginHorizontal: -12, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 12 },
-  mealHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: C.navy },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingLeft: 28, paddingRight: 56 },
-  scan: { backgroundColor: C.white, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 2 },
+  mealHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  mealName: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: C.navy },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36, paddingLeft: 22, paddingRight: 46 },
+  picked: { backgroundColor: C.pale, borderRadius: 8 },
+  check: { position: 'absolute', left: -3, width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: C.navy, alignItems: 'center', justifyContent: 'center' },
+  moveHead: { flexDirection: 'row', alignItems: 'center', gap: 24, minHeight: 40 },
+  moveTo: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 4 },
+  target: { flexGrow: 1, flexBasis: '45%', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 12 },
+  scan: { backgroundColor: C.white, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 2 },
 });

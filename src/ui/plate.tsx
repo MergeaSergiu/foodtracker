@@ -13,14 +13,20 @@ type Props = {
 
 export function Plate({ size, slices, limit, alt, big, small, selected, onSelect }: Props) {
   const { arcs, label } = plate(slices, limit);
+  // Marginea: verde în limită, roșie peste, albă cât ziua e goală și la siglă (fără număr).
+  // Jumătatea de kcal acoperă rotunjirile din modul macronutrienți.
+  const eaten = slices.reduce((sum, x) => sum + x.value, 0);
+  const over = eaten > limit + 0.5;
+  const rim = over ? C.red : big && eaten > 0 ? C.rim : C.white;
+  const line = over ? C.redInk : C.navy;
   const k = size / 300;
   const box = 164 * k;
-  const marks = size >= 180 ? ticks(slices, limit) : [];
+  const marks = size >= 160 ? ticks(slices, limit) : [];
   return (
     <View style={{ width: size, height: size }} accessible={!onSelect} accessibilityRole="image" accessibilityLabel={alt}>
       <Svg width={size} height={size} viewBox="0 0 300 300">
-        <Circle cx={150} cy={150} r={144} fill={C.white} stroke={C.navy} strokeWidth={0.55 / k + 1} />
-        {marks.map((d, i) => <Path key={i} d={d} stroke={C.navy} strokeWidth={i % 5 ? 1.5 : 3} strokeLinecap="round" />)}
+        <Circle cx={150} cy={150} r={144} fill={rim} stroke={line} strokeWidth={0.55 / k + 1} />
+        {marks.map((d, i) => <Path key={i} d={d} stroke={over ? C.white : C.navy} strokeWidth={i % 5 ? 1.5 : 3} strokeLinecap="round" />)}
         <Circle cx={150} cy={150} r={118} fill={C.well} />
         {arcs.map((a) => (
           <Path
@@ -28,13 +34,13 @@ export function Plate({ size, slices, limit, alt, big, small, selected, onSelect
             stroke={C.white} strokeWidth={3} strokeLinejoin="round" onPress={onSelect && (() => onSelect(a.id))}
           />
         ))}
-        <Circle cx={150} cy={150} r={118} fill="none" stroke={C.navy} strokeWidth={0.55 / k + 1} />
-        {big && !label.inFree && <Circle cx={150} cy={150} r={62} fill={C.white} stroke={C.navy} strokeWidth={0.55 / k + 1} />}
+        <Circle cx={150} cy={150} r={118} fill="none" stroke={line} strokeWidth={0.55 / k + 1} />
+        {big && !label.inFree && <Circle cx={150} cy={150} r={62} fill={C.white} stroke={line} strokeWidth={0.55 / k + 1} />}
       </Svg>
       {big && (
         <View style={{ position: 'absolute', pointerEvents: 'none', width: box, left: label.x * k - box / 2, top: label.y * k - 50, height: 100, alignItems: 'center', justifyContent: 'center' }}>
-          <T size={size > 240 ? 38 : 28} w={600} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit style={{ lineHeight: size > 240 ? 42 : 31 }}>{big}</T>
-          <T size={size > 240 ? 14 : 13} maxFontSizeMultiplier={1} numberOfLines={1}>{small}</T>
+          <T size={size > 200 ? 32 : 24} w={600} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit style={{ lineHeight: size > 200 ? 36 : 27 }}>{big}</T>
+          <T size={12} maxFontSizeMultiplier={1} numberOfLines={1}>{small}</T>
         </View>
       )}
     </View>

@@ -2,7 +2,7 @@ import { Linking } from 'react-native';
 
 import { H2, Header, LinkButton, Screen, T } from '@/ui/kit';
 
-const p = { lineHeight: 24 };
+const p = { lineHeight: 20 };
 
 export default function SourcesScreen() {
   return (

@@ -99,14 +99,14 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
             title={food.name}
             right={
               <>
-                {food.status === 'de_verificat' && <View style={s.badge}><T size={13} w={500}>De verificat</T></View>}
+                {food.status === 'de_verificat' && <View style={s.badge}><T size={12} w={500}>De verificat</T></View>}
                 {exists && <IconButton name="star" label={favorite ? 'Scoate de la favorite' : 'Adaugă la favorite'} onPress={() => setFavorite(food, !favorite)} filled={favorite} />}
               </>
             }
           />
-          <T size={14}>{[food.brand, entry ? null : mealOf(meal).add].filter(Boolean).join(', ')}</T>
+          <T size={12}>{[food.brand, entry ? null : mealOf(meal).add].filter(Boolean).join(', ')}</T>
           <View style={{ alignItems: 'center' }}>
-            <Plate size={250} slices={slices} limit={limit} big={int(Math.abs(left))} small={left >= 0 ? 'kcal libere' : 'kcal peste'} alt={`După porție: ${int(Math.abs(left))} kcal ${left >= 0 ? 'libere' : 'peste limită'}`} />
+            <Plate size={216} slices={slices} limit={limit} big={int(Math.abs(left))} small={left >= 0 ? 'kcal libere' : 'kcal peste'} alt={`După porție: ${int(Math.abs(left))} kcal ${left >= 0 ? 'libere' : 'peste limită'}`} />
           </View>
         </>
       }
@@ -117,15 +117,15 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
         </>
       }>
       <View style={s.stepper}>
-        <IconButton name="minus" label="Mai puțin" size={56} bg={C.pale} onPress={() => step(-1)} />
+        <IconButton name="minus" label="Mai puțin" size={44} bg={C.pale} onPress={() => step(-1)} />
         <View style={s.qty}>
           <TextInput
             value={text} onChangeText={setText} keyboardType="decimal-pad" selectTextOnFocus maxLength={6} accessibilityLabel={`Cantitate în ${food.unit}`}
-            maxFontSizeMultiplier={1} selectionColor={C.blue} style={[s.input, { width: 24 + 28 * Math.max(1, text.length), color: qty === null ? C.redInk : C.navy }]}
+            maxFontSizeMultiplier={1} selectionColor={C.blue} style={[s.input, { width: 20 + 23 * Math.max(1, text.length), color: qty === null ? C.redInk : C.navy }]}
           />
-          <T size={22} w={600} maxFontSizeMultiplier={1}>{food.unit}</T>
+          <T size={18} w={600} maxFontSizeMultiplier={1}>{food.unit}</T>
         </View>
-        <IconButton name="plus" label="Mai mult" size={56} bg={C.pale} onPress={() => step(1)} />
+        <IconButton name="plus" label="Mai mult" size={44} bg={C.pale} onPress={() => step(1)} />
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {chips.map((c) => <Chip key={c.qty} label={c.label} on={c.qty === qty} onPress={() => setText(dec(c.qty))} style={{ flex: 1, paddingHorizontal: 8 }} />)}
@@ -140,7 +140,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
         </View>
       )}
       <View>
-        <T size={14} color={C.ink}>{source(food.key)}</T>
+        <T size={12} color={C.ink}>{source(food.key)}</T>
         {!entry && <LinkButton label={food.key.startsWith('own:') ? 'Editează produsul' : 'Valorile nu sunt bune? Corectează-le'} onPress={fix} />}
       </View>
     </Screen>
@@ -152,8 +152,8 @@ const source = (key: string) =>
 
 const Value = ({ value, label }: { value: string; label: string }) => (
   <View>
-    <T size={22} w={600}>{value}</T>
-    <T size={14} color={C.ink}>{label}</T>
+    <T size={18} w={600}>{value}</T>
+    <T size={12} color={C.ink}>{label}</T>
   </View>
 );
 
@@ -161,5 +161,5 @@ const s = StyleSheet.create({
   badge: { borderRadius: 12, backgroundColor: C.yellow, paddingHorizontal: 8, paddingVertical: 4 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   qty: { flexDirection: 'row', alignItems: 'baseline', gap: 8, justifyContent: 'center', flex: 1 },
-  input: { fontFamily: FONT[600], fontSize: 48, padding: 0, textAlign: 'right', outlineWidth: 0 },
+  input: { fontFamily: FONT[600], fontSize: 38, padding: 0, textAlign: 'right', outlineWidth: 0 },
 });

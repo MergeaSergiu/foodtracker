@@ -18,22 +18,22 @@ export default function ExamplesScreen() {
     [`A doua zi, ${r.ieri.time}`, 'Ieri nu ai adăugat cina', 'Completezi acum?'],
   ];
   return (
-    <View style={{ flex: 1, backgroundColor: C.night, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24, paddingHorizontal: 24, gap: 24 }}>
+    <View style={{ flex: 1, backgroundColor: C.night, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, gap: 24 }}>
       <StatusBar style="light" />
       <Header title="Ce primești pe telefon" color={C.white} />
       {items.map(([when, title, body]) => (
         <View key={title} style={{ gap: 8 }}>
-          <T size={14} w={500} color={C.nightText}>{when}</T>
+          <T size={12} w={500} color={C.nightText}>{when}</T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 12, backgroundColor: C.white, padding: 16 }}>
             <Plate size={46} slices={LOGO} limit={2100} alt="Food Tracker" />
             <View style={{ flex: 1 }}>
-              <T size={16} w={500}>{title}</T>
-              <T size={14} color={C.ink}>{body}</T>
+              <T size={14} w={500}>{title}</T>
+              <T size={12} color={C.ink}>{body}</T>
             </View>
           </View>
         </View>
       ))}
-      <T color={C.nightText} style={{ marginTop: 'auto', lineHeight: 24 }}>După trei zile în care nu deschizi aplicația, mesajele despre zile incomplete se opresc</T>
+      <T color={C.nightText} style={{ marginTop: 'auto', lineHeight: 20 }}>După trei zile în care nu deschizi aplicația, mesajele despre zile incomplete se opresc</T>
     </View>
   );
 }

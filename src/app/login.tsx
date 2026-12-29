@@ -43,14 +43,14 @@ export default function LoginScreen() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.white }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: C.sky }} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ alignItems: 'center', paddingTop: insets.top + 32, paddingBottom: 28, gap: 24 }}>
-          <Plate size={200} slices={LOGO} limit={2100} alt="Farfurie colorată, împărțită pe mese" />
-          <T size={40} w={600} accessibilityRole="header">Food Tracker</T>
+          <Plate size={176} slices={LOGO} limit={2100} alt="Farfurie colorată, împărțită pe mese" />
+          <T size={32} w={600} accessibilityRole="header">Food Tracker</T>
         </View>
-        <View style={{ flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: insets.bottom + 24, gap: 12 }}>
+        <View style={{ flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: insets.bottom + 24, gap: 12 }}>
           <Field label="Email" value={email} onChangeText={setEmail} placeholder="nume@exemplu.ro" autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" />
           <Field label="Parolă" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" onSubmitEditing={login} />
           <LinkButton label="Ai uitat parola?" onPress={forgot} style={{ alignSelf: 'flex-start' }} />
-          {message && <T accessibilityLiveRegion="polite" w={500} color={message.bad ? C.redInk : C.navy} style={{ lineHeight: 24 }}>{message.text}</T>}
+          {message && <T accessibilityLiveRegion="polite" w={500} color={message.bad ? C.redInk : C.navy} style={{ lineHeight: 20 }}>{message.text}</T>}
           <Button label={busy ? 'Se verifică' : 'Intră în cont'} disabled={busy} onPress={login} style={{ marginTop: 'auto' }} />
         </View>
       </ScrollView>

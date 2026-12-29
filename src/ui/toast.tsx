@@ -26,7 +26,7 @@ export function ToastHost() {
   return (
     <View style={[s.wrap, { bottom: insets.bottom + 132 }]}>
       <View accessibilityLiveRegion="polite" style={s.toast}>
-        <T size={14} color={C.white} numberOfLines={2} style={{ flex: 1 }}>{toast.text}</T>
+        <T size={12} color={C.white} numberOfLines={2} style={{ flex: 1 }}>{toast.text}</T>
         {toast.action && (
           <Pressable accessibilityRole="button" onPress={() => { set(null); toast.action?.onPress(); }} style={s.action}>
             <T w={500} color={C.yellow}>{toast.action.label}</T>

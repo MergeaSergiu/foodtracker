@@ -16,7 +16,7 @@ export default function StartScreen() {
     <Screen
       top={
         <>
-          <T size={26} w={600} accessibilityRole="header">Alege limita ta de calorii</T>
+          <T size={20} w={600} accessibilityRole="header">Alege limita ta de calorii</T>
           <T>O singură limită, valabilă în fiecare zi. O poți schimba oricând.</T>
           <LimitStepper kcal={kcal} onChange={setDraft} />
         </>

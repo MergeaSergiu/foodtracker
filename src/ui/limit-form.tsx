@@ -11,12 +11,12 @@ const clamp = (n: number) => Math.max(1000, Math.min(6000, n));
 export function LimitStepper({ kcal, onChange }: { kcal: number; onChange: (kcal: number) => void }) {
   return (
     <View style={s.row}>
-      <IconButton name="minus" label="Scade 50 kcal" size={56} bg={C.white} onPress={() => onChange(clamp(kcal - 50))} />
+      <IconButton name="minus" label="Scade 50 kcal" size={44} bg={C.white} onPress={() => onChange(clamp(kcal - 50))} />
       <View style={{ alignItems: 'center' }} accessibilityLiveRegion="polite">
-        <T size={64} w={600} maxFontSizeMultiplier={1} style={{ lineHeight: 72 }}>{int(kcal)}</T>
+        <T size={48} w={600} maxFontSizeMultiplier={1} style={{ lineHeight: 54 }}>{int(kcal)}</T>
         <T>kcal pe zi</T>
       </View>
-      <IconButton name="plus" label="Adaugă 50 kcal" size={56} bg={C.white} onPress={() => onChange(clamp(kcal + 50))} />
+      <IconButton name="plus" label="Adaugă 50 kcal" size={44} bg={C.white} onPress={() => onChange(clamp(kcal + 50))} />
     </View>
   );
 }
@@ -41,6 +41,6 @@ export function MacroGoals({ kcal }: { kcal: number }) {
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
-  macro: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, borderBottomWidth: 1, borderColor: C.line },
-  dot: { width: 12, height: 12, borderRadius: 6 },
+  macro: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 42, borderBottomWidth: 1, borderColor: C.line },
+  dot: { width: 10, height: 10, borderRadius: 5 },
 });

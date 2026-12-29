@@ -64,13 +64,13 @@ export default function ScanScreen() {
             onBarcodeScanned={state.kind === 'scan' && !typing ? ({ data }) => lookup(data) : undefined}
           />
         )}
-        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 24, backgroundColor: 'rgba(20,35,63,0.55)', paddingBottom: 8 }}>
+        <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, backgroundColor: 'rgba(20,35,63,0.55)', paddingBottom: 8 }}>
           <Header title="Scanează" color={C.white} right={permission?.granted && <Chip label={torch ? 'Stinge' : 'Lanternă'} on onPress={() => setTorch(!torch)} />} />
         </View>
         <View style={s.stage}>
           {permission && !permission.granted ? (
             <View style={{ gap: 16 }}>
-              <T size={16} w={500} color={C.white} style={{ textAlign: 'center' }}>Camera citește codul de bare de pe ambalaj</T>
+              <T size={14} w={500} color={C.white} style={{ textAlign: 'center' }}>Camera citește codul de bare de pe ambalaj</T>
               <Button kind="white" label={permission.canAskAgain ? 'Permite camera' : 'Deschide setările'} onPress={() => (permission.canAskAgain ? request() : Linking.openSettings())} />
             </View>
           ) : (
@@ -85,7 +85,7 @@ export default function ScanScreen() {
         {state.kind === 'offline' && (
           <View style={{ gap: 8, borderRadius: 12, backgroundColor: C.amber, padding: 16 }}>
             <T w={500}>Nu am putut căuta produsul</T>
-            <T size={14}>Verifică internetul și încearcă din nou sau completează valorile de pe etichetă.</T>
+            <T size={12}>Verifică internetul și încearcă din nou sau completează valorile de pe etichetă.</T>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button small style={{ flex: 1 }} label="Reîncearcă" onPress={() => { const c = state.code; retry(); lookup(c); }} />
               <Button small style={{ flex: 1 }} kind="outline" label="Completează" onPress={() => router.push({ pathname: '/produs', params: { cod: state.code, zi: day, masa: meal } })} />
@@ -113,8 +113,8 @@ export default function ScanScreen() {
 }
 
 const s = StyleSheet.create({
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 16 },
   frame: { width: '86%', maxWidth: 320, aspectRatio: 1.7, borderRadius: 12, borderWidth: 5, borderColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
   hint: { backgroundColor: 'rgba(20,35,63,0.75)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, textAlign: 'center' },
-  sheet: { backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 24, paddingTop: 20, gap: 12 },
+  sheet: { backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 20, gap: 12 },
 });
