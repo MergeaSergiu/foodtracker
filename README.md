@@ -70,6 +70,12 @@ Instalare: deschide linkul pe telefon și permite instalarea din browser. Dacă 
 
 Păstrează același proiect EAS. El ține cheia de semnare, iar fără ea o versiune nouă nu se poate instala peste cea veche.
 
+### 5. Widgetul
+
+Pe Android: ține apăsat pe un loc liber de pe ecranul principal, alege Widgeturi, apoi Food Tracker. „Sumarul zilei” e lat, „Calorii azi” e mic; amândouă se redimensionează. Widgetul se actualizează la fiecare schimbare din jurnal, iar la ziua nouă trece în cel mult aproximativ 30 de minute după miezul nopții.
+
+Pe iOS, widgetul e scris (`src/widget/summary-ios.tsx`), inclusiv pentru ecranul de blocare, dar nu a fost încă rulat pe un iPhone. Un build de iOS cere un cont Apple Developer plătit.
+
 ## Dezvoltare
 
 Cu Docker pornit, tot serverul rulează local:

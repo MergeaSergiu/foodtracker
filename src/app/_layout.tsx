@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SessionProvider, useSession } from '@/db/session';
 import { useReminders } from '@/hooks/use-reminders';
+import { useWidget, useWidgetLink } from '@/hooks/use-widget';
 import { isConfigured } from '@/lib/supabase';
 import { T } from '@/ui/kit';
 import { C } from '@/ui/theme';
@@ -18,6 +19,8 @@ SplashScreen.preventAutoHideAsync();
 function Screens() {
   const { ready, account } = useSession();
   useReminders(account !== null);
+  useWidget(account !== null);
+  useWidgetLink(account !== null);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
