@@ -55,3 +55,9 @@ export function monthGrid(year: number, month: number): (Day | null)[] {
     ...Array.from({ length: count }, (_, i) => toDay(new Date(year, month, i + 1))),
   ];
 }
+
+/** Cele șapte zile ale săptămânii în care cade ziua, de luni până duminică. */
+export function weekOf(day: Day): Day[] {
+  const lead = (parseDay(day).getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDays(day, i - lead));
+}

@@ -1,0 +1,123 @@
+# Food Tracker, guide for Claude
+
+A calorie diary for Android, for personal use. It works offline and syncs with Supabase. Installation and setup are in `README.md`.
+
+This file is in English. The app's interface, the code comments and the README stay in Romanian.
+
+The project's short rules, which apply to every change (in Romanian):
+
+@AGENTS.md
+
+## How to work
+
+1. Before any change, run `git fetch origin` and check that local `main` is up to date with `origin/main`. If it is only behind, fast-forward it.
+2. Work on a new branch started from the updated `main`, not directly on `main`.
+3. Commit locally. The owner pushes to GitHub and builds the APK, unless they ask otherwise.
+4. Do not change `extra.eas.projectId`, `owner` or `android.package` in `app.json`. Installing a new version over the old one depends on them.
+5. Never commit `.env`, secret keys or the database URL. Only the publishable key goes into the app.
+
+Commands:
+
+```bash
+npm run typecheck     # tsc --noEmit
+npm run lint
+npm test              # vitest, Europe/Bucharest time zone
+npm run android       # emulator or phone over USB
+npm run web           # quick checks only; there are no notifications on web
+npm run db:start      # local Supabase, needs Docker
+npm run import:off    # Open Food Facts import, needs SUPABASE_DB_URL
+npm run build:apk     # EAS, preview profile
+```
+
+The tests cover the pure functions in `src/lib` and `scripts/off-row.ts`. Screens, SQLite and sync have no automated tests, so try changes there on an emulator or a phone.
+
+## Architecture
+
+Expo SDK 58, React Native, strict TypeScript, Expo Router (typed routes), React Compiler. `@/` means `src/`.
+
+```
+screen (src/app)
+  │ reads with useLive            │ writes through functions in src/db
+  ▼                               ▼
+SQLite on the phone  ◄──────  row with dirty = 1, then changed()
+  ▲                               │
+  │ pull (synced_at)              │ push (upsert), 1.5 s after a write
+  └────────── Supabase ◄──────────┘
+```
+
+- **Reading.** `useLive(key, load)` in `src/db/db.ts` reads again whenever the data changes. `key` must contain everything that affects the query. `undefined` means it is still loading.
+- **Writing.** Every user write sets `dirty = 1`, increases `updated_at` and calls `changed()`, which refreshes the screens and starts a sync. `refresh()` only refreshes the screens, for data that came from the server. Related writes go together in `transaction()`.
+- **Sync** (`src/db/sync.ts`). Photos first, then push and pull for each table. It runs at startup, when the app returns to the foreground, after writes, and every 30 s while the last attempt has failed. `updated_at` is the phone's clock and decides which change wins; `synced_at` is the server's clock and is only used as a cursor.
+- **Session** (`src/db/session.tsx`). The active account is remembered on the phone, so the diary opens offline too. Signing out sends whatever is pending first, then deletes the local data.
+- **Search and scanning** (`src/db/catalog.ts`, `src/db/foods.ts`). For a barcode: the user's own products, then the Supabase catalog, then the Open Food Facts API; offline, products already seen. Search by name uses the SQL function `search_foods`, with the user's own products listed first.
+- **Notifications** (`src/lib/reminders.ts` makes the plan, `src/hooks/use-reminders.ts` schedules it). They are local and are rescheduled whenever the data changes.
+
+## Structure
+
+| Location | Contents |
+| --- | --- |
+| `src/app` | The screens. `_layout.tsx` loads the fonts and guards the routes by session |
+| `src/app/(tabs)` | The four tabs and their tab bar |
+| `src/db` | `db.ts` (SQLite, migrations, `useLive`), `diary.ts` (diary, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `session.tsx` |
+| `src/hooks` | `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts` |
+| `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`. The exception is `supabase.ts`, the client |
+| `src/ui` | `kit.tsx` (shared components), `plate.tsx`, `icon.tsx`, `theme.ts` (colors and fonts), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
+| `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
+| `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products |
+| `tests` | Vitest tests |
+| `.github/workflows` | `teste.yml` on push and PR; `saptamanal.yml` for the weekly import and backup |
+
+## Screens and features
+
+| Route | File | What it does |
+| --- | --- | --- |
+| `/` | `(tabs)/index.tsx` | Day summary: the week, calories, macros and meals, with an "Adaugă" (Add) button for each meal |
+| `/jurnal` | `jurnal.tsx` | Full diary: the plate and the foods. Tapping a meal shows its totals; long-pressing a food starts moving or deleting several at once. A day is also marked complete here |
+| `/calendar` | `(tabs)/calendar.tsx` | The month, colored by calories; tapping a date opens that day |
+| `/progres` | `(tabs)/progres.tsx` | Top foods of the last 30 days, by times eaten or by calories, and the link to weight |
+| `/limita` | `(tabs)/limita.tsx` | The calorie limit and the settings |
+| `/adauga` | `adauga.tsx` | Search and suggestions: frequent foods, yesterday's meal, favorites, recent foods |
+| `/scaneaza` | `scaneaza.tsx` | Barcode, by camera or typed |
+| `/portie` | `portie.tsx` | The amount of a new food (`key`) or of one already in the diary (`id`) |
+| `/produs` | `produs.tsx` | Own product: new, corrected from the catalog (`din`) or edited (`id`), with a photo of the label |
+| `/baza` | `baza.tsx` | Own products: search, verify, delete |
+| `/greutate` | `greutate.tsx` | Weight measurements and chart |
+| `/notificari`, `/exemple` | `notificari.tsx`, `exemple.tsx` | Reminders, and what they look like |
+| `/calcul` | `calcul.tsx` | A suggested limit based on the user's profile |
+| `/inceput` | `inceput.tsx` | Choosing the limit, when the account has none yet |
+| `/login`, `/parola-noua` | `login.tsx`, `parola-noua.tsx` | Sign-in and password reset |
+| `/surse` | `surse.tsx` | Sources and licenses |
+
+The common parameters are `zi` (the day, `YYYY-MM-DD`, left out for today) and `masa` (the meal: `mic_dejun` breakfast, `pranz` lunch, `cina` dinner, `gustare` snack). Validate them with `isDay` and `isMeal`. A new route must also be added to `src/app/_layout.tsx`.
+
+## Data rules
+
+- Nutrition values are per 100 g or 100 ml. `portion()` calculates the portion, and `totals()` rounds calories per food, so the total equals the sum of the numbers shown.
+- `food_key` shows the source: `own:<uuid>`, `off:<barcode>` or `usda:<id>`.
+- A day is a text with the local date, not a UTC moment. Use the functions in `src/lib/dates.ts`.
+- A limit applies from its `valid_from` onward; past days keep the limit they had. `limitFor()` picks it.
+- Day colors: green up to and including the limit, orange up to 10% over, red above that. The plate's rim follows a different rule: green within the limit, red as soon as it is exceeded.
+- Macro targets are 25% protein, 45% carbs and 30% fat.
+- The snack is optional. A past day is incomplete if it lacks a main meal that is not marked as skipped, unless the day itself was marked complete.
+- A barcode appears only once among the user's own products. Barcodes go through `normalizeBarcode`.
+- Notification settings and the profile from `/calcul` live in the local `meta` table and are not synced.
+
+### Adding a synced table or column
+
+1. Add a new migration at the end of `MIGRATIONS` in `src/db/db.ts`; never change the old ones.
+2. For a new table, add its name to `SYNCED_TABLES` in the same file.
+3. Add the table and its columns to `TABLES` in `src/db/sync.ts`.
+4. Add a new SQL migration in `supabase/migrations`. A new table needs RLS, an explicit `grant`, the `sync_stamp` trigger and an index on `(user_id, synced_at)`. Apply it on the server before installing the new app version.
+5. For a new table, update the backup in `saptamanal.yml`: both the table list and the expected number of tables.
+
+## Interface
+
+- Use the components in `src/ui/kit.tsx` (`Screen`, `Header`, `T`, `Button`, `Field`, `Chip`, `Segmented`, `Row`, `Note`) and the colors in `C`. The app only has a light theme.
+- All text goes through `T`: size 14 by default, 12 for details. The font is Rubik, with one file per weight (400, 500, 600).
+- In `T`, `fontVariant` for text without digits is `[]`, not `undefined`. With `undefined`, Android crashes the app when a text with digits changes to one without.
+- Format numbers with `int`, `dec` and `count` from `src/lib/format.ts`, which use the Romanian format.
+- Deleting, moving and quick-adding show a message with "Anulează" (Undo), through `showToast`.
+- Icon-only buttons have a `label` for screen readers, and pressable elements have an `accessibilityRole`.
+- Small controls get a `hitSlop`, so they are easy to tap.
+
+Update this file when the routes, the tables or the data flow change.

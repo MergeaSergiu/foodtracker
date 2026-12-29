@@ -28,6 +28,8 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
+      // Înapoi, dintr-o zi deschisă din calendar, duce la calendar.
+      backBehavior="history"
       tabBar={({ state, navigateToTab }) => (
         <View style={{ flexDirection: 'row', backgroundColor: C.white, paddingHorizontal: 12, paddingBottom: insets.bottom + 6, paddingTop: 2 }}>
           {state.routes.map((route, i) => {

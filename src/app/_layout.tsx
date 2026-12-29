@@ -27,6 +27,7 @@ function Screens() {
       <Stack.Protected guard={account !== null}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="inceput" />
+        <Stack.Screen name="jurnal" />
         <Stack.Screen name="adauga" />
         <Stack.Screen name="scaneaza" />
         <Stack.Screen name="portie" />
