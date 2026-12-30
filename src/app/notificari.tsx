@@ -69,7 +69,7 @@ function ReminderRow({ name, detail, on, time, onToggle, onTime }: { name: strin
   return (
     <View style={s.row}>
       <View style={{ flex: 1 }}>
-        <T size={14} w={500}>{name}</T>
+        <T w={500}>{name}</T>
         {detail && <T size={12} color={C.ink}>{detail}</T>}
       </View>
       <TextInput

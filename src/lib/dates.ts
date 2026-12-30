@@ -35,20 +35,33 @@ export const MONTHS = [
   'ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie',
   'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie',
 ];
-export const WEEKDAYS = ['Duminică', 'Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă'];
+const WEEKDAYS = ['Duminică', 'Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă'];
+
+/** Literele de deasupra zilelor, de luni până duminică. */
+export const WEEK_LETTERS = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
+
+/** „29 decembrie” */
+export const dayMonth = (date: Date) => `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+/** „Marți, 29 decembrie” */
+export function longDay(day: Day): string {
+  const date = parseDay(day);
+  return `${WEEKDAYS[date.getDay()]}, ${dayMonth(date)}`;
+}
 
 export function dayTitle(day: Day, now: Day = today()): string {
-  const date = parseDay(day);
-  const rest = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+  const rest = dayMonth(parseDay(day));
   if (day === now) return `Azi, ${rest}`;
   if (day === addDays(now, -1)) return `Ieri, ${rest}`;
   if (day === addDays(now, 1)) return `Mâine, ${rest}`;
-  return `${WEEKDAYS[date.getDay()]}, ${rest}`;
+  return longDay(day);
 }
+
+/** Câte zile au trecut de luni. */
+const sinceMonday = (date: Date) => (date.getDay() + 6) % 7;
 
 /** Zilele lunii, cu `null` pentru celulele goale dinainte de 1. Săptămâna începe luni. */
 export function monthGrid(year: number, month: number): (Day | null)[] {
-  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+  const lead = sinceMonday(new Date(year, month, 1));
   const count = new Date(year, month + 1, 0).getDate();
   return [
     ...Array<null>(lead).fill(null),
@@ -58,6 +71,6 @@ export function monthGrid(year: number, month: number): (Day | null)[] {
 
 /** Cele șapte zile ale săptămânii în care cade ziua, de luni până duminică. */
 export function weekOf(day: Day): Day[] {
-  const lead = (parseDay(day).getDay() + 6) % 7;
+  const lead = sinceMonday(parseDay(day));
   return Array.from({ length: 7 }, (_, i) => addDays(day, i - lead));
 }

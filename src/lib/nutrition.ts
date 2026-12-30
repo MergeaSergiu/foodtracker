@@ -2,16 +2,17 @@ export type Meal = 'mic_dejun' | 'pranz' | 'cina' | 'gustare';
 export type Unit = 'g' | 'ml';
 export type Macro = 'protein' | 'carbs' | 'fat';
 
-export const MEALS: { id: Meal; name: string; color: string; missing: string; add: string }[] = [
-  { id: 'mic_dejun', name: 'Mic dejun', color: '#F6BE3B', missing: 'micul dejun', add: 'Adaugă la micul dejun' },
-  { id: 'pranz', name: 'Prânz', color: '#E4593A', missing: 'prânzul', add: 'Adaugă la prânz' },
-  { id: 'cina', name: 'Cină', color: '#14233F', missing: 'cina', add: 'Adaugă la cină' },
-  { id: 'gustare', name: 'Gustare', color: '#1F4FC4', missing: 'gustarea', add: 'Adaugă la gustare' },
+export const MEALS: { id: Meal; name: string; color: string; missing: string; to: string }[] = [
+  { id: 'mic_dejun', name: 'Mic dejun', color: '#F6BE3B', missing: 'micul dejun', to: 'la micul dejun' },
+  { id: 'pranz', name: 'Prânz', color: '#E4593A', missing: 'prânzul', to: 'la prânz' },
+  { id: 'cina', name: 'Cină', color: '#14233F', missing: 'cina', to: 'la cină' },
+  { id: 'gustare', name: 'Gustare', color: '#1F4FC4', missing: 'gustarea', to: 'la gustare' },
 ];
 export const mealOf = (id: Meal) => MEALS.find((m) => m.id === id)!;
 export const isMeal = (value: unknown): value is Meal => MEALS.some((m) => m.id === value);
 /** Gustarea nu contează când verificăm dacă ziua e completă. */
-export const MAIN_MEALS: Meal[] = ['mic_dejun', 'pranz', 'cina'];
+export const MAIN_MEALS = ['mic_dejun', 'pranz', 'cina'] as const satisfies Meal[];
+export const isMainMeal = (meal: Meal) => MAIN_MEALS.some((m) => m === meal);
 
 /** Masa propusă după ora curentă, când scanerul e deschis fără o masă aleasă. */
 export function mealForHour(hour: number): Meal {
@@ -26,6 +27,9 @@ export const MACROS: { id: Macro; name: string; short: string; color: string; kc
   { id: 'carbs', name: 'Carbohidrați', short: 'Carbo', color: '#2F9E8F', kcal: 4 },
   { id: 'fat', name: 'Grăsimi', short: 'Grăsimi', color: '#F08AA8', kcal: 9 },
 ];
+
+/** Ordinea din rezumatul zilei și din widget; în jurnal, proteinele sunt primele. */
+export const SUMMARY_MACROS = (['carbs', 'fat', 'protein'] as const).map((id) => MACROS.find((m) => m.id === id)!);
 
 /** Valori la 100 g sau 100 ml. `null` înseamnă necunoscut. */
 export type Per100 = { kcal: number; protein: number | null; carbs: number | null; fat: number | null };

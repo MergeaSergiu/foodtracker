@@ -50,7 +50,7 @@ function ProfileForm({ initial }: { initial: Form }) {
           <Pressable
             key={a.factor} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => set({ activity: a.factor })}
             style={{ borderRadius: 12, borderWidth: 1.5, borderColor: on ? C.navy : C.line, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: on ? C.sky : C.white }}>
-            <T size={14} w={on ? 600 : 500}>{a.name}</T>
+            <T w={on ? 600 : 500}>{a.name}</T>
             <T size={12} color={C.ink}>{a.hint}</T>
           </Pressable>
         );

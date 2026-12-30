@@ -1,11 +1,11 @@
 import { File } from 'expo-file-system';
-import type { SQLiteBindValue } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { emitter } from '@/lib/emitter';
 import { supabase } from '@/lib/supabase';
 
-import { all, dirtyCount, getMeta, onUserChange, refresh, run, setMeta, transaction, wipe } from './db';
+import { all, first, getMeta, onUserChange, refresh, run, setMeta, transaction } from './db';
 
 type Row = Record<string, unknown>;
 type Table = { name: string; key: string; columns: string[]; json?: string; bool?: string };
@@ -21,6 +21,11 @@ const TABLES: Table[] = [
 ];
 const PAGE = 500;
 
+async function dirtyCount(): Promise<number> {
+  const parts = TABLES.map((t) => `select count(*) n from ${t.name} where dirty = 1`).join(' union all ');
+  return (await first<{ n: number }>(`select sum(n) n from (${parts})`))?.n ?? 0;
+}
+
 const toServer = (t: Table, row: Row, userId: string): Row => {
   const out: Row = { user_id: userId };
   for (const c of [t.key, ...t.columns, 'updated_at']) out[c] = row[c];
@@ -29,13 +34,6 @@ const toServer = (t: Table, row: Row, userId: string): Row => {
   out.deleted = row.deleted === 1;
   return out;
 };
-
-const toLocal = (t: Table, row: Row): SQLiteBindValue[] =>
-  [t.key, ...t.columns, 'updated_at', 'deleted'].map((c) => {
-    const value = row[c];
-    if (c === t.json) return JSON.stringify(value);
-    return typeof value === 'boolean' ? Number(value) : (value as SQLiteBindValue);
-  });
 
 async function uploadPhotos(userId: string) {
   const rows = await all<{ id: string; photo_local: string }>(
@@ -73,9 +71,10 @@ async function push(t: Table, userId: string) {
     const send = async (batch: typeof rows) => {
       const { error } = await supabase.from(t.name).upsert(batch.map((r) => toServer(t, r, userId)), { onConflict });
       if (error) throw error;
-      await transaction(async () => {
-        for (const r of batch) await run(`update ${t.name} set dirty = 0 where ${t.key} = ? and updated_at = ?`, r[t.key] as string, r.updated_at);
-      });
+      // Un rând schimbat în timpul trimiterii are alt updated_at și rămâne de trimis.
+      await run(
+        `update ${t.name} set dirty = 0 where (${t.key}, updated_at) in (select json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(?))`,
+        JSON.stringify(batch.map((r) => [r[t.key], r.updated_at])));
     };
     try {
       await send(rows);
@@ -100,7 +99,9 @@ async function pull(t: Table): Promise<number> {
   // Zece secunde în urmă, pentru scrieri care se terminau chiar atunci. Rândurile repetate nu schimbă nimic.
   const since = cursor ? new Date(Date.parse(cursor) - 10_000).toISOString() : '1970-01-01T00:00:00Z';
   const fields = [t.key, ...t.columns, 'updated_at', 'deleted'];
-  const sql = `insert into ${t.name} as t (${fields.join(', ')}, dirty) values (${fields.map(() => '?').join(', ')}, 0)
+  // O singură comandă pentru toată pagina. „where true” desparte select-ul de „on conflict”.
+  const sql = `insert into ${t.name} as t (${fields.join(', ')}, dirty)
+    select ${fields.map((c) => `json_extract(value, '$.${c}')`).join(', ')}, 0 from json_each(?) where true
     on conflict (${t.key}) do update set ${fields.slice(1).map((c) => `${c} = excluded.${c}`).join(', ')}, dirty = 0
     where excluded.updated_at > t.updated_at or (t.dirty = 0 and excluded.updated_at <> t.updated_at)`;
   let written = 0;
@@ -111,10 +112,10 @@ async function pull(t: Table): Promise<number> {
       .gte('synced_at', since).order('synced_at').order(t.key).range(from, from + PAGE - 1);
     if (error) throw error;
     const rows = data as unknown as Row[];
-    await transaction(async () => {
-      for (const row of rows) written += await run(sql, ...toLocal(t, row));
-    });
-    if (rows.length) last = rows[rows.length - 1].synced_at as string;
+    if (rows.length) {
+      written += await run(sql, JSON.stringify(rows));
+      last = rows[rows.length - 1].synced_at as string;
+    }
     if (rows.length < PAGE) break;
   }
   if (last && last !== cursor) await setMeta(cursorKey, last);
@@ -125,13 +126,12 @@ async function pull(t: Table): Promise<number> {
 
 export type SyncStatus = { state: 'idle' | 'running' | 'failed'; pending: number; last: number | null };
 let status: SyncStatus = { state: 'idle', pending: 0, last: null };
-const listeners = new Set<() => void>();
+const statusChanges = emitter();
 const setSyncStatus = (next: Partial<SyncStatus>) => {
   status = { ...status, ...next };
-  listeners.forEach((f) => f());
+  statusChanges.emit();
 };
-export const useSyncStatus = () =>
-  useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f); }, () => status, () => status);
+export const useSyncStatus = () => useSyncExternalStore(statusChanges.subscribe, () => status, () => status);
 
 let running: Promise<boolean> | null = null;
 let again = false;
@@ -153,7 +153,10 @@ async function once(): Promise<boolean> {
   let written = 0;
   await attempt(() => uploadPhotos(userId));
   for (const t of TABLES) await attempt(() => push(t, userId));
-  for (const t of TABLES) await attempt(async () => { written += await pull(t); });
+  await Promise.all(TABLES.map((t) => attempt(async () => {
+    const rows = await pull(t);
+    written += rows;
+  })));
   if (written) refresh();
   if (failure) {
     console.warn('Sincronizarea nu s-a terminat', failure);
@@ -214,6 +217,9 @@ export function startSync(): () => void {
 /** Șterge datele de pe telefon, după ce se termină sincronizarea în curs. */
 export async function forgetDevice() {
   await running;
-  await wipe();
+  await transaction(async () => {
+    for (const table of [...TABLES.map((t) => t.name), 'foods', 'meta']) await run(`delete from ${table}`);
+  });
+  refresh();
   setSyncStatus({ state: 'idle', pending: 0, last: null });
 }

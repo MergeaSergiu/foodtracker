@@ -2,20 +2,23 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { emitter } from '@/lib/emitter';
+
 import { T } from './kit';
 import { C } from './theme';
 
 type Toast = { text: string; action?: { label: string; onPress: () => void } };
 let current: Toast | null = null;
-const listeners = new Set<() => void>();
+const changes = emitter();
 const set = (next: Toast | null) => {
   current = next;
-  listeners.forEach((f) => f());
+  changes.emit();
 };
 export const showToast = (text: string, action?: Toast['action']) => set({ text, action });
+export const showUndo = (text: string, undo: () => unknown) => showToast(text, { label: 'Anulează', onPress: () => void undo() });
 
 export function ToastHost() {
-  const toast = useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f); }, () => current, () => null);
+  const toast = useSyncExternalStore(changes.subscribe, () => current, () => null);
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!toast) return;

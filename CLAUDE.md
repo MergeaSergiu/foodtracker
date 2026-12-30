@@ -29,7 +29,16 @@ npm run import:off    # Open Food Facts import, needs SUPABASE_DB_URL
 npm run build:apk     # EAS, preview profile
 ```
 
-The tests cover the pure functions in `src/lib` and `scripts/off-row.ts`. Screens, SQLite and sync have no automated tests, so try changes there on an emulator or a phone.
+Tests need Node 22.13 or newer, and run in a few seconds without a phone or the internet. `npm test -- diary` runs one file.
+
+### Tests
+
+The code in `src` runs against real SQL, on Node's SQLite. Only the phone's modules and Supabase are replaced, by the fakes in `tests/fakes`; `tests/support.ts` has the shared helpers. The "Teste" section of `AGENTS.md` lists what each file covers.
+
+- Every feature change adds or updates its tests in the same change. A bug fix starts with a test that shows the bug.
+- Change an existing test only when the behavior changes on purpose, never just to make it pass.
+- When a test file is added, or starts covering something new, update the table in `AGENTS.md`.
+- Not covered: screens, the camera, the Postgres rules and the iPhone widget. Try those in the app, on Android in a release build.
 
 ## Architecture
 
@@ -46,12 +55,13 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 ```
 
 - **Reading.** `useLive(key, load)` in `src/db/db.ts` reads again whenever the data changes. `key` must contain everything that affects the query. `undefined` means it is still loading.
-- **Writing.** Every user write sets `dirty = 1`, increases `updated_at` and calls `changed()`, which refreshes the screens and starts a sync. `refresh()` only refreshes the screens, for data that came from the server. Related writes go together in `transaction()`.
+- **Writing.** Every user write sets `dirty = 1`, increases `updated_at` and calls `changed()`, which refreshes the screens and starts a sync. `refresh()` only refreshes the screens, for data that came from the server. Related writes go together in `transaction()`. The SQL for synced rows is only in `edit()` and `upsert()`, which set `dirty` and `updated_at`; use them instead of writing it again.
 - **Sync** (`src/db/sync.ts`). Photos first, then push and pull for each table. It runs at startup, when the app returns to the foreground, after writes, and every 30 s while the last attempt has failed. `updated_at` is the phone's clock and decides which change wins; `synced_at` is the server's clock and is only used as a cursor.
 - **Session** (`src/db/session.tsx`). The active account is remembered on the phone, so the diary opens offline too. Signing out sends whatever is pending first, then deletes the local data.
 - **Search and scanning** (`src/db/catalog.ts`, `src/db/foods.ts`). For a barcode: the user's own products, then the Supabase catalog, then the Open Food Facts API; offline, products already seen. Search by name uses the SQL function `search_foods`, with the user's own products listed first.
 - **Widget** (`src/widget`). Reads the same SQLite data and is redrawn whenever the data changes. See the Widget section.
 - **Notifications** (`src/lib/reminders.ts` makes the plan, `src/hooks/use-reminders.ts` schedules it). They are local and are rescheduled whenever the data changes.
+- **Background work.** The widget and the notifications both follow the data through `followData` (`src/hooks/follow-data.ts`), which waits for changes to settle and runs one update at a time.
 
 ## Structure
 
@@ -60,14 +70,14 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 | `index.js` | The app's entry point: registers the Android widget, then starts Expo Router |
 | `src/app` | The screens. `_layout.tsx` loads the fonts and guards the routes by session |
 | `src/app/(tabs)` | The four tabs and their tab bar |
-| `src/db` | `db.ts` (SQLite, migrations, `useLive`), `diary.ts` (diary, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `session.tsx` |
-| `src/hooks` | `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts`, `use-widget.ts` (redraws the widget, opens its scan link) |
-| `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`, `widget.ts`. The exception is `supabase.ts`, the client |
-| `src/ui` | `kit.tsx` (shared components), `plate.tsx`, `icon.tsx`, `theme.ts` (colors and fonts), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
+| `src/db` | `db.ts` (SQLite, migrations, `edit`, `upsert`, `useLive`), `diary.ts` (diary, `loadDay`, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `session.tsx` |
+| `src/hooks` | `follow-data.ts` (background work that follows the data), `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts`, `use-widget.ts` (redraws the widget, opens its scan link) |
+| `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`, `widget.ts`, and `emitter.ts` (a list of listeners). The exception is `supabase.ts`, the client |
+| `src/ui` | `kit.tsx` (shared components), `plate.tsx`, `icon.tsx`, `icon-paths.ts` (the drawings, shared with the widget), `meal-chips.tsx` (choosing the meal), `theme.ts` (colors and fonts), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
 | `src/widget` | The home screen widget: its data, the Android and iOS layouts, and one `update` file per platform |
 | `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
 | `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products |
-| `tests` | Vitest tests |
+| `tests` | Vitest tests, `support.ts` and the fakes in `fakes/` |
 | `.github/workflows` | `teste.yml` on push and PR; `saptamanal.yml` for the weekly import and backup |
 
 ## Screens and features
@@ -108,10 +118,9 @@ The common parameters are `zi` (the day, `YYYY-MM-DD`, left out for today) and `
 ### Adding a synced table or column
 
 1. Add a new migration at the end of `MIGRATIONS` in `src/db/db.ts`; never change the old ones.
-2. For a new table, add its name to `SYNCED_TABLES` in the same file.
-3. Add the table and its columns to `TABLES` in `src/db/sync.ts`.
-4. Add a new SQL migration in `supabase/migrations`. A new table needs RLS, an explicit `grant`, the `sync_stamp` trigger and an index on `(user_id, synced_at)`. Apply it on the server before installing the new app version.
-5. For a new table, update the backup in `saptamanal.yml`: both the table list and the expected number of tables.
+2. Add the table and its columns to `TABLES` in `src/db/sync.ts`. Signing out also uses this list to delete the local data.
+3. Add a new SQL migration in `supabase/migrations`. A new table needs RLS, an explicit `grant`, the `sync_stamp` trigger and an index on `(user_id, synced_at)`. Apply it on the server before installing the new app version.
+4. For a new table, update the backup in `saptamanal.yml`: both the table list and the expected number of tables. Also add it to `markSent` in `tests/support.ts`.
 
 ## Interface
 
@@ -119,7 +128,7 @@ The common parameters are `zi` (the day, `YYYY-MM-DD`, left out for today) and `
 - All text goes through `T`: size 14 by default, 12 for details. The font is Rubik, with one file per weight (400, 500, 600).
 - In `T`, `fontVariant` for text without digits is `[]`, not `undefined`. With `undefined`, Android crashes the app when a text with digits changes to one without.
 - Format numbers with `int`, `dec` and `count` from `src/lib/format.ts`, which use the Romanian format.
-- Deleting, moving and quick-adding show a message with "Anulează" (Undo), through `showToast`.
+- Deleting, moving and quick-adding show a message with "Anulează" (Undo), through `showUndo`.
 - Icon-only buttons have a `label` for screen readers, and pressable elements have an `accessibilityRole`.
 - Small controls get a `hitSlop`, so they are easy to tap.
 

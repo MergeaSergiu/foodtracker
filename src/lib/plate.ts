@@ -1,6 +1,12 @@
+import { type Meal, mealOf, type Per100, totals } from './nutrition';
+
 /** Geometria farfuriei: un cerc întreg este limita zilei, iar feliile pornesc de sus, în sensul acelor de ceas. */
 export type Slice = { id: string; value: number; color: string };
 export type Arc = { id: string; color: string; path: string };
+
+/** Mesele ca felii. Gustarea stă între prânz și cină, ca în schițe. */
+export const mealSlices = (entries: (Per100 & { meal: Meal; qty: number })[]): Slice[] =>
+  (['mic_dejun', 'pranz', 'gustare', 'cina'] as const).map((id) => ({ id, color: mealOf(id).color, value: totals(entries.filter((e) => e.meal === id)).kcal }));
 
 const R = 118;
 const point = (turn: number, r = R) => {

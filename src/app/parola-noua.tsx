@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
-import { Button, Field, Note, Screen, T } from '@/ui/kit';
+import { Button, Field, H1, Note, Screen } from '@/ui/kit';
 
 /** Se deschide din linkul primit pe email: foodtracker://parola-noua?code=… */
 export default function NewPasswordScreen() {
@@ -27,7 +27,7 @@ export default function NewPasswordScreen() {
 
   return (
     <Screen
-      top={<T size={20} w={600} accessibilityRole="header">Alege o parolă nouă</T>}
+      top={<H1>Alege o parolă nouă</H1>}
       footer={
         state === 'invalid'
           ? <Button label="Înapoi" onPress={() => router.replace('/')} />

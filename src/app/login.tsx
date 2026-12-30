@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { Button, Field, LinkButton, T } from '@/ui/kit';
 import { LOGO, Plate } from '@/ui/plate';
-import { C } from '@/ui/theme';
+import { C, SHEET } from '@/ui/theme';
 
 function explain(error: { message: string; code?: string; status?: number }): string {
   if (error.code === 'invalid_credentials') return 'Emailul sau parola nu se potrivesc.';
@@ -46,7 +46,7 @@ export default function LoginScreen() {
           <Plate size={176} slices={LOGO} limit={2100} alt="Farfurie colorată, împărțită pe mese" />
           <T size={32} w={600} accessibilityRole="header">Food Tracker</T>
         </View>
-        <View style={{ flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: insets.bottom + 24, gap: 12 }}>
+        <View style={{ ...SHEET, flexGrow: 1, paddingTop: 20, paddingBottom: insets.bottom + 24, gap: 12 }}>
           <Field label="Email" value={email} onChangeText={setEmail} placeholder="nume@exemplu.ro" autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" />
           <Field label="Parolă" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" onSubmitEditing={login} />
           <LinkButton label="Ai uitat parola?" onPress={forgot} style={{ alignSelf: 'flex-start' }} />

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { searchCatalog } from '@/db/catalog';
 import { useLive } from '@/db/db';
-import { type Entry, limitFor, listDay, listGoals, listMeal } from '@/db/diary';
+import { type Entry, getLimit, listDay, listMeal } from '@/db/diary';
 import { type Food, frequentFoods, listFavorites, recentFoods, searchLocal, type Suggestion } from '@/db/foods';
 import { openFood, quickAdd, quickCopy } from '@/hooks/use-add-food';
 import { addDays, isDay, today } from '@/lib/dates';
@@ -18,14 +18,14 @@ export default function AddScreen() {
   const day = isDay(params.zi) ? params.zi : today();
   const meal: Meal = isMeal(params.masa) ? params.masa : 'gustare';
   const [query, setQuery] = useState('');
-  const left = useLive(`left:${day}`, async () => (limitFor(await listGoals(), day) ?? 2000) - totals(await listDay(day)).kcal);
+  const left = useLive(`left:${day}`, async () => (await getLimit(day)) - totals(await listDay(day)).kcal);
   const searching = query.trim().length >= 2;
 
   return (
     <Screen
       top={
         <>
-          <Header title={mealOf(meal).add} right={left !== undefined && <T size={12} w={500}>{int(Math.abs(left))} {left >= 0 ? 'libere' : 'peste'}</T>} />
+          <Header title={`Adaugă ${mealOf(meal).to}`} right={left !== undefined && <T size={12} w={500}>{int(Math.abs(left))} {left >= 0 ? 'libere' : 'peste'}</T>} />
           <Search value={query} onChange={setQuery} placeholder="Caută un aliment" />
           <Button label="Scanează codul de bare" icon="scan" onPress={() => router.push({ pathname: '/scaneaza', params: { zi: day, masa: meal } })} style={{ marginTop: 8 }} />
         </>
@@ -65,7 +65,7 @@ function Results({ query, day, meal }: { query: string; day: string; meal: Meal 
   return (
     <View>
       {done && remote.failed && <Note>Fără internet. Vezi doar alimentele folosite pe acest telefon.</Note>}
-      {foods.map((f) => <FoodRow key={f.key} food={f} qty={100} detail={`100 ${f.unit}`} onOpen={() => openFood(f, day, meal)} onAdd={() => quickAdd(f, day, meal)} />)}
+      {foods.map((f) => <FoodRow key={f.key} food={f} day={day} meal={meal} />)}
       {!done && <ActivityIndicator color={C.navy} style={{ margin: 16 }} />}
       {done && !foods.length && <T style={{ paddingVertical: 12 }}>Nu am găsit „{query}”.</T>}
     </View>
@@ -84,9 +84,7 @@ function Suggestions({ day, meal }: { day: string; meal: Meal }) {
   });
   if (!data) return null;
   const { frequent, favorites, recent, yesterday } = data;
-  const rows = (items: Suggestion[]) => items.map(({ food, qty }) => (
-    <FoodRow key={food.key} food={food} qty={qty} detail={`${dec(qty)} ${food.unit}`} onOpen={() => openFood(food, day, meal)} onAdd={() => quickAdd(food, day, meal, qty)} />
-  ));
+  const rows = (items: Suggestion[]) => items.map(({ food, qty }) => <FoodRow key={food.key} food={food} qty={qty} day={day} meal={meal} />);
   if (!frequent.length && !favorites.length && !recent.length && !yesterday.length) {
     return <T color={C.ink} style={{ lineHeight: 20 }}>Caută un aliment sau scanează un ambalaj. După câteva zile, aici apar alimentele pe care le mănânci des.</T>;
   }
@@ -94,28 +92,26 @@ function Suggestions({ day, meal }: { day: string; meal: Meal }) {
     <>
       {frequent.length > 0 && <View><H2>Ce mănânci des la {m.name.toLowerCase()}</H2>{rows(frequent)}</View>}
       {yesterday.length > 0 && <View><H2>Mese întregi</H2><YesterdayRow entries={yesterday} name={m.name} onAdd={() => quickCopy(addDays(day, -1), meal, day)} /></View>}
-      {favorites.length > 0 && (
-        <View><H2>Favorite</H2>
-          {favorites.map((f) => <FoodRow key={f.key} food={f} qty={100} detail={`100 ${f.unit}`} onOpen={() => openFood(f, day, meal)} onAdd={() => quickAdd(f, day, meal)} />)}
-        </View>
-      )}
+      {favorites.length > 0 && <View><H2>Favorite</H2>{favorites.map((f) => <FoodRow key={f.key} food={f} day={day} meal={meal} />)}</View>}
       {recent.length > 0 && <View><H2>Recente</H2>{rows(recent)}</View>}
     </>
   );
 }
 
-function FoodRow({ food, qty, detail, onOpen, onAdd }: { food: Food; qty: number; detail: string; onOpen: () => void; onAdd: () => void }) {
-  const info = [food.brand, food.kcal === null ? 'fără valori, se completează' : detail].filter(Boolean).join(', ');
+/** Fără `qty` se arată valorile la 100, iar la adăugare se alege cantitatea de data trecută. */
+function FoodRow({ food, qty, day, meal }: { food: Food; qty?: number; day: string; meal: Meal }) {
+  const shown = qty ?? 100;
+  const info = [food.brand, food.kcal === null ? 'fără valori, se completează' : `${dec(shown)} ${food.unit}`].filter(Boolean).join(', ');
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52 }}>
-      <Pressable accessibilityRole="button" accessibilityHint="Alege porția" onPress={onOpen} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="button" accessibilityHint="Alege porția" onPress={() => openFood(food, day, meal)} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}>
         <View style={{ flex: 1 }}>
-          <T size={14} w={500} numberOfLines={2}>{food.name}</T>
+          <T w={500} numberOfLines={2}>{food.name}</T>
           <T size={12} color={C.ink} numberOfLines={1}>{info}</T>
         </View>
-        <T w={500}>{food.kcal === null ? '?' : int(portion(food.kcal, qty))}</T>
+        <T w={500}>{food.kcal === null ? '?' : int(portion(food.kcal, shown))}</T>
       </Pressable>
-      <IconButton name="plus" label={`Adaugă ${food.name}`} bg={C.pale} onPress={onAdd} />
+      <IconButton name="plus" label={`Adaugă ${food.name}`} bg={C.pale} onPress={() => quickAdd(food, day, meal, qty)} />
     </View>
   );
 }
@@ -124,7 +120,7 @@ function YesterdayRow({ entries, name, onAdd }: { entries: Entry[]; name: string
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52 }}>
       <View style={{ flex: 1 }}>
-        <T size={14} w={500}>{name} de ieri</T>
+        <T w={500}>{name} de ieri</T>
         <T size={12} color={C.ink} numberOfLines={1}>{count(entries.length, 'aliment', 'alimente')}: {entries.map((e) => e.name).join(', ')}</T>
       </View>
       <T w={500}>{int(totals(entries).kcal)}</T>

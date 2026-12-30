@@ -13,15 +13,15 @@ import { createGunzip } from 'node:zlib';
 import pg from 'pg';
 import { from as copyFrom } from 'pg-copy-streams';
 
-import { offRow, REQUIRED_COLUMNS, toCopyLine } from './off-row';
+import { isComplete } from '../src/lib/off';
+import { COLUMNS, offRow, REQUIRED_COLUMNS, toCopyLine } from './off-row';
 
 const SOURCE =
   process.env.OFF_CSV ??
   'https://openfoodfacts-ds.s3.eu-west-3.amazonaws.com/en.openfoodfacts.org.products.csv.gz';
 /** Sub acest număr de produse sigur nu am primit fișierul întreg. */
 const MIN_PRODUCTS = Number(process.env.OFF_MIN_PRODUCTS ?? 50_000);
-const COLUMNS =
-  'code, name, brand, unit, kcal, protein, carbs, fat, fiber, sugars, salt, serving_g, serving_label, in_ro, scans, modified_at';
+const COLUMN_LIST = COLUMNS.join(', ');
 
 async function openSource(): Promise<Readable> {
   if (!/^https?:/.test(SOURCE)) return createReadStream(SOURCE);
@@ -59,7 +59,7 @@ async function* toCopy(chunks: AsyncIterable<Buffer>) {
       stats.kept++;
       if (row.in_ro) {
         stats.ro++;
-        if (row.kcal != null && row.protein != null && row.carbs != null && row.fat != null) stats.roComplete++;
+        if (isComplete(row)) stats.roComplete++;
       }
       out += toCopyLine(row);
     }
@@ -84,20 +84,20 @@ async function main() {
   await db.query("update public.import_runs set status = 'failed', finished_at = now(), error = 'Întreruptă' where status = 'running'");
   const run = (await db.query('insert into public.import_runs default values returning id')).rows[0].id;
   try {
-    await db.query(`create temp table off_new as select ${COLUMNS} from public.off_products with no data`);
+    await db.query(`create temp table off_new as select ${COLUMN_LIST} from public.off_products with no data`);
     await pipeline(
       await openSource(),
       createGunzip(),
       toCopy,
-      db.query(copyFrom(`copy off_new (${COLUMNS}) from stdin`)),
+      db.query(copyFrom(`copy off_new (${COLUMN_LIST}) from stdin`)),
     );
     if (stats.kept < MIN_PRODUCTS) throw new Error(`Doar ${stats.kept} produse, export incomplet`);
 
     await db.query('begin');
     await db.query('create unique index on off_new (code)');
-    const set = COLUMNS.split(', ').filter((c) => c !== 'code');
+    const set = COLUMNS.filter((c) => c !== 'code');
     const written = await db.query(
-      `insert into public.off_products as o (${COLUMNS}) select ${COLUMNS} from off_new
+      `insert into public.off_products as o (${COLUMN_LIST}) select ${COLUMN_LIST} from off_new
        on conflict (code) do update set ${set.map((c) => `${c} = excluded.${c}`).join(', ')}
        where (${set.map((c) => `o.${c}`).join(', ')}) is distinct from (${set.map((c) => `excluded.${c}`).join(', ')})`,
     );

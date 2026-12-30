@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { Alert, Platform } from 'react-native';
 
 import { useLive } from '@/db/db';
-import { limitFor, listGoals, setLimit } from '@/db/diary';
+import { getLimit, setLimit } from '@/db/diary';
 import { signOut, useSession } from '@/db/session';
 import { sync, useSyncStatus } from '@/db/sync';
 import { useToday } from '@/hooks/use-today';
 import { count } from '@/lib/format';
-import { Button, Row, Screen, T } from '@/ui/kit';
+import { Button, H1, Row, Screen, T } from '@/ui/kit';
 import { LimitStepper, MacroGoals } from '@/ui/limit-form';
 import { C } from '@/ui/theme';
 import { showToast } from '@/ui/toast';
@@ -18,7 +18,7 @@ export default function LimitScreen() {
   const { account } = useSession();
   const status = useSyncStatus();
   const { propus } = useLocalSearchParams<{ propus?: string }>();
-  const saved = useLive(`limit:${today}`, async () => limitFor(await listGoals(), today));
+  const saved = useLive(`limit:${today}`, () => getLimit(today));
   const [draft, setDraft] = useState<number | null>(null);
   // „Calculează din profil” trimite propunerea ca parametru; rămâne editabilă.
   const kcal = draft ?? (Number(propus) || saved);
@@ -51,7 +51,7 @@ export default function LimitScreen() {
       gap={8}
       top={
         <>
-          <T size={20} w={600} accessibilityRole="header">Limita ta de calorii</T>
+          <H1>Limita ta de calorii</H1>
           <T>O singură limită, valabilă în fiecare zi</T>
           <LimitStepper kcal={kcal} onChange={edit} />
           {kcal !== saved && <Button label="Salvează limita" onPress={save} />}

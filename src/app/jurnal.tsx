@@ -1,29 +1,28 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLive } from '@/db/db';
-import { type Entry, getStatus, limitFor, listDay, listGoals, moveEntries, setEntriesDeleted, setStatus } from '@/db/diary';
-import { useToday } from '@/hooks/use-today';
-import { addDays, dayTitle, isDay } from '@/lib/dates';
+import { type DayData, type Entry, loadDay, moveEntries, setEntriesDeleted, setSkipped, setStatus } from '@/db/diary';
+import { useShownDay } from '@/hooks/use-today';
+import { addDays, dayTitle } from '@/lib/dates';
 import { count, dec, int } from '@/lib/format';
-import { type DayStatus, type Macro, MACROS, macroGoals, MAIN_MEALS, type Meal, MEALS, mealOf, missingMeals, portion, totals } from '@/lib/nutrition';
+import { isMainMeal, type Macro, MACROS, macroGoals, type Meal, MEALS, mealOf, missingMeals, portion, totals } from '@/lib/nutrition';
+import { mealSlices } from '@/lib/plate';
 import { Icon } from '@/ui/icon';
-import { Button, Header, IconButton, LinkButton, Segmented, T } from '@/ui/kit';
+import { Bar, Button, Header, IconButton, LinkButton, Segmented, T } from '@/ui/kit';
 import { Plate } from '@/ui/plate';
-import { C } from '@/ui/theme';
-import { showToast } from '@/ui/toast';
+import { C, SHEET } from '@/ui/theme';
+import { showUndo } from '@/ui/toast';
 
 type Mode = 'mese' | 'macro';
 
 /** Jurnalul complet al zilei: farfuria și fiecare aliment. Se deschide din rezumatul zilei. */
 export default function DiaryScreen() {
-  const params = useLocalSearchParams<{ zi?: string }>();
-  const today = useToday();
-  const day = isDay(params.zi) ? params.zi : today;
+  const { day, today, go } = useShownDay();
   const insets = useSafeAreaInsets();
-  const data = useLive(`day:${day}`, async () => ({ entries: await listDay(day), status: await getStatus(day), limit: limitFor(await listGoals(), day) }));
+  const data = useLive(`day:${day}`, () => loadDay(day));
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // Alimentele alese pentru mutare sau ștergere. Apăsarea lungă începe alegerea, iar golirea ei o încheie.
@@ -44,25 +43,20 @@ export default function DiaryScreen() {
     const moving = chosen.filter((e) => e.meal !== meal);
     setPicked([]);
     await moveEntries(moving.map((e) => ({ id: e.id, meal })));
-    const to = mealOf(meal).add.slice('Adaugă '.length);
-    showToast(moving.length === 1 ? `${moving[0].name}, mutat ${to}` : `${count(moving.length, 'aliment mutat', 'alimente mutate')} ${to}`, {
-      label: 'Anulează', onPress: () => void moveEntries(moving.map((e) => ({ id: e.id, meal: e.meal }))),
-    });
+    const { to } = mealOf(meal);
+    showUndo(moving.length === 1 ? `${moving[0].name}, mutat ${to}` : `${count(moving.length, 'aliment mutat', 'alimente mutate')} ${to}`, () => moveEntries(moving));
   };
 
   const remove = async () => {
     const ids = chosen.map((e) => e.id);
     setPicked([]);
     await setEntriesDeleted(ids, true);
-    showToast(ids.length === 1 ? `${chosen[0].name} a fost șters` : count(ids.length, 'aliment șters', 'alimente șterse'), {
-      label: 'Anulează', onPress: () => void setEntriesDeleted(ids, false),
-    });
+    showUndo(ids.length === 1 ? `${chosen[0].name} a fost șters` : count(ids.length, 'aliment șters', 'alimente șterse'), () => setEntriesDeleted(ids, false));
   };
 
-  const go = (n: number) => {
+  const turn = (n: number) => {
     setPicked([]);
-    const next = addDays(day, n);
-    router.setParams({ zi: next === today ? undefined : next });
+    go(addDays(day, n));
   };
   return (
     <View style={{ flex: 1, backgroundColor: C.white }}>
@@ -72,13 +66,13 @@ export default function DiaryScreen() {
             title={dayTitle(day, today)}
             right={
               <View style={{ flexDirection: 'row', marginRight: -10 }}>
-                <IconButton name="back" label="Ziua anterioară" onPress={() => go(-1)} />
-                <IconButton name="next" label="Ziua următoare" onPress={() => go(1)} />
+                <IconButton name="back" label="Ziua anterioară" onPress={() => turn(-1)} />
+                <IconButton name="next" label="Ziua următoare" onPress={() => turn(1)} />
               </View>
             }
           />
         </View>
-        {data ? <DayBody key={day} day={day} today={today} entries={data.entries} status={data.status} limit={data.limit ?? 2000} picked={choosing ? picked : []} onPick={pick} onDetails={() => scroll.current?.scrollTo({ y: 0 })} /> : <View style={s.sheet} />}
+        {data ? <DayBody key={day} day={day} today={today} {...data} picked={choosing ? picked : []} onPick={pick} onDetails={() => scroll.current?.scrollTo({ y: 0 })} /> : <View style={s.sheet} />}
       </ScrollView>
       <View style={[s.scan, { paddingBottom: insets.bottom + 16 }]}>
         {choosing ? (
@@ -110,8 +104,8 @@ export default function DiaryScreen() {
   );
 }
 
-function DayBody({ day, today, entries, status, limit, picked, onPick, onDetails }: {
-  day: string; today: string; entries: Entry[]; status: DayStatus; limit: number; picked: string[]; onPick: (id: string) => void; onDetails: () => void;
+function DayBody({ day, today, entries, status, limit, picked, onPick, onDetails }: DayData & {
+  day: string; today: string; picked: string[]; onPick: (id: string) => void; onDetails: () => void;
 }) {
   const [mode, setMode] = useState<Mode>('mese');
   const [selected, setSelected] = useState<string | null>(null);
@@ -128,10 +122,9 @@ function DayBody({ day, today, entries, status, limit, picked, onPick, onDetails
   const macro = mode === 'macro' ? MACROS.find((m) => m.id === selected) : undefined;
   const meal = mode === 'mese' ? byMeal.find((m) => m.id === selected) : undefined;
 
-  // Pe farfurie, gustarea stă între prânz și cină, ca în schițe.
   const slices =
     mode === 'mese'
-      ? (['mic_dejun', 'pranz', 'gustare', 'cina'] as Meal[]).map((id) => ({ id, value: byMeal.find((m) => m.id === id)!.total.kcal, color: mealOf(id).color }))
+      ? mealSlices(entries)
       : macroKcal.map((m) => ({ id: m.id, value: (m.value / macroSum) * total.kcal, color: m.color }));
 
   const left = limit - total.kcal;
@@ -184,7 +177,7 @@ function DayBody({ day, today, entries, status, limit, picked, onPick, onDetails
                 <T size={12}>{m.short}</T>
                 <T size={12} w={500}>{int(total[m.id])} / {goals[m.id]} g</T>
               </View>
-              <View style={s.track}><View style={[s.bar, { backgroundColor: m.color, width: `${Math.min(100, (total[m.id] / goals[m.id]) * 100)}%` }]} /></View>
+              <Bar value={total[m.id] / goals[m.id]} color={m.color} track={C.track} />
             </Pressable>
           ))}
         </View>
@@ -199,9 +192,9 @@ function DayBody({ day, today, entries, status, limit, picked, onPick, onDetails
             key={m.id} day={day} meal={m.id} entries={m.entries} macro={macro?.id} kcal={m.total.kcal} grams={macro ? m.total[macro.id] : 0}
             missing={missing.includes(m.id)} picked={picked} onPick={onPick}
             selected={meal?.id === m.id} onSelect={() => { select('mese', m.id); onDetails(); }}
-            skipped={past && m.entries.length === 0 && MAIN_MEALS.includes(m.id) ? (status.skipped.includes(m.id) ? 'masa' : status.complete ? 'zi' : undefined) : undefined}
-            onSkip={() => setStatus(day, { ...status, skipped: [...status.skipped, m.id] })}
-            onUndo={() => setStatus(day, { complete: false, skipped: status.skipped.filter((x) => x !== m.id) })}
+            skipped={past && m.entries.length === 0 && isMainMeal(m.id) ? (status.skipped.includes(m.id) ? 'masa' : status.complete ? 'zi' : undefined) : undefined}
+            onSkip={() => setSkipped(day, status, m.id, true)}
+            onUndo={() => setSkipped(day, status, m.id, false)}
           />
         ))}
         {entries.length > 0 && !picked.length && <T size={12} color={C.ink}>Apasă pe un aliment ca să-l modifici sau să-l ștergi. Ține apăsat ca să-l muți</T>}
@@ -232,7 +225,7 @@ function MealSection({ day, meal, entries, macro, kcal, grams, missing, skipped,
             ? <T size={15} w={600}>{macro ? `${dec(grams)} g` : int(kcal)}</T>
             : !skipped && <T size={12} color={C.ink}>Nimic încă</T>}
         </Pressable>
-        <IconButton name="plus" label={m.add} bg={C.pale} onPress={add} />
+        <IconButton name="plus" label={`Adaugă ${m.to}`} bg={C.pale} onPress={add} />
       </View>
       {entries.map((e) => {
         const on = picked.includes(e.id);
@@ -271,9 +264,7 @@ const s = StyleSheet.create({
   macros: { flex: 1, minWidth: 0, gap: 4 },
   macro: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, minHeight: 44, justifyContent: 'center', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
-  track: { height: 6, borderRadius: 3, backgroundColor: C.track, overflow: 'hidden' },
-  bar: { height: 6, borderRadius: 3 },
-  sheet: { flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, gap: 8 },
+  sheet: { ...SHEET, flexGrow: 1, paddingTop: 16, paddingBottom: 16, gap: 8 },
   info: { minHeight: 44, paddingBottom: 10, borderBottomWidth: 1, borderColor: C.line, justifyContent: 'center' },
   meal: { paddingBottom: 4 },
   missing: { backgroundColor: C.amber, borderRadius: 16, marginHorizontal: -12, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 12 },

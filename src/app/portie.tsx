@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { useLive } from '@/db/db';
-import { addEntry, type Entry, getEntry, limitFor, listDay, listGoals, setEntriesDeleted, updateEntry } from '@/db/diary';
+import { addEntry, type Entry, getEntry, getLimit, listDay, setEntriesDeleted, updateEntry } from '@/db/diary';
 import { type Food, getFood, isFavorite, lastQty, setFavorite } from '@/db/foods';
 import { isDay, today } from '@/lib/dates';
 import { dec, int, parseNumber } from '@/lib/format';
-import { isMeal, MACROS, type Meal, MEALS, mealOf, portion, totals } from '@/lib/nutrition';
+import { isMeal, MACROS, type Meal, mealOf, portion, totals } from '@/lib/nutrition';
+import { mealSlices } from '@/lib/plate';
 import { Button, Chip, goBack, Header, IconButton, LinkButton, Screen, T } from '@/ui/kit';
+import { MealChips } from '@/ui/meal-chips';
 import { Plate } from '@/ui/plate';
 import { C, FONT } from '@/ui/theme';
-import { showToast } from '@/ui/toast';
+import { showUndo } from '@/ui/toast';
 
 /** Porția unui aliment nou (`key`, `zi`, `masa`) sau a unuia deja în jurnal (`id`). */
 export default function PortionScreen() {
@@ -26,7 +28,7 @@ export default function PortionScreen() {
       : known;
     const day = entry?.day ?? (isDay(p.zi) ? p.zi : today());
     const others = (await listDay(day)).filter((e) => e.id !== entry?.id);
-    return { entry, food, day, others, limit: limitFor(await listGoals(), day) ?? 2000, last: await lastQty(key), favorite: await isFavorite(key), exists: known !== null };
+    return { entry, food, day, others, limit: await getLimit(day), last: await lastQty(key), favorite: await isFavorite(key), exists: known !== null };
   });
   if (!data) return <Screen top={<Header title="" />} />;
   const { food, entry } = data;
@@ -76,7 +78,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
   const remove = async () => {
     if (!entry) return;
     await setEntriesDeleted([entry.id], true);
-    showToast(`${entry.name} a fost șters`, { label: 'Anulează', onPress: () => void setEntriesDeleted([entry.id], false) });
+    showUndo(`${entry.name} a fost șters`, () => setEntriesDeleted([entry.id], false));
     goBack();
   };
   const fix = () => {
@@ -85,10 +87,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
     else router.push({ pathname: '/produs', params: { din: food.key, ...params } });
   };
 
-  const slices = [
-    ...(['mic_dejun', 'pranz', 'gustare', 'cina'] as Meal[]).map((id) => ({ id: id as string, color: mealOf(id).color, value: totals(others.filter((e) => e.meal === id)).kcal })),
-    { id: 'nou', color: C.green, value: mine },
-  ];
+  const slices = [...mealSlices(others), { id: 'nou', color: C.green, value: mine }];
 
   return (
     <Screen
@@ -104,7 +103,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
               </>
             }
           />
-          <T size={12}>{[food.brand, entry ? null : mealOf(meal).add].filter(Boolean).join(', ')}</T>
+          <T size={12}>{[food.brand, entry ? null : `Adaugă ${mealOf(meal).to}`].filter(Boolean).join(', ')}</T>
           <View style={{ alignItems: 'center' }}>
             <Plate size={216} slices={slices} limit={limit} big={int(Math.abs(left))} small={left >= 0 ? 'kcal libere' : 'kcal peste'} alt={`După porție: ${int(Math.abs(left))} kcal ${left >= 0 ? 'libere' : 'peste limită'}`} />
           </View>
@@ -134,11 +133,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
         <Value value={int(mine)} label="kcal" />
         {MACROS.map((m) => { const v = food[m.id]; return <Value key={m.id} value={v === null ? '?' : dec(portion(v, shown))} label={`g ${m.short.toLowerCase()}`} />; })}
       </View>
-      {entry && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {MEALS.map((m) => <Chip key={m.id} label={m.name} on={m.id === meal} onPress={() => setMeal(m.id)} style={{ flexGrow: 1, flexBasis: '45%' }} />)}
-        </View>
-      )}
+      {entry && <MealChips value={meal} onChange={setMeal} />}
       <View>
         <T size={12} color={C.ink}>{source(food.key)}</T>
         {!entry && <LinkButton label={food.key.startsWith('own:') ? 'Editează produsul' : 'Valorile nu sunt bune? Corectează-le'} onPress={fix} />}

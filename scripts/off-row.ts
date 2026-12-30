@@ -1,4 +1,4 @@
-import { energy, firstBrand, grams, normalizeBarcode, num, unitFromQuantity } from '../src/lib/off';
+import { energy, firstBrand, grams, isComplete, normalizeBarcode, num, type Nutrition, serving, unitFromQuantity } from '../src/lib/off';
 
 export const REQUIRED_COLUMNS = [
   'code', 'product_name', 'quantity', 'brands', 'countries_tags', 'serving_size', 'serving_quantity',
@@ -7,9 +7,8 @@ export const REQUIRED_COLUMNS = [
 ] as const;
 type Column = (typeof REQUIRED_COLUMNS)[number];
 
-export type OffRow = {
+export type OffRow = Nutrition & {
   code: string; name: string; brand: string | null; unit: 'g' | 'ml';
-  kcal: number | null; protein: number | null; carbs: number | null; fat: number | null;
   fiber: number | null; sugars: number | null; salt: number | null;
   serving_g: number | null; serving_label: string | null;
   in_ro: boolean; scans: number; modified_at: string | null;
@@ -29,19 +28,18 @@ export function offRow(cells: string[], index: Record<string, number>): OffRow |
   const code = normalizeBarcode(get('code'));
   if (!name || !code || code.length > 14) return null;
 
-  const kcal = energy(get('energy-kcal_100g'), get('energy-kj_100g') || get('energy_100g'));
-  const protein = grams(get('proteins_100g'));
-  const carbs = grams(get('carbohydrates_100g'));
-  const fat = grams(get('fat_100g'));
-  if (!inRo && (kcal === null || protein === null || carbs === null || fat === null)) return null;
+  const nutrition: Nutrition = {
+    kcal: energy(get('energy-kcal_100g'), get('energy-kj_100g') || get('energy_100g')),
+    protein: grams(get('proteins_100g')), carbs: grams(get('carbohydrates_100g')), fat: grams(get('fat_100g')),
+  };
+  if (!inRo && !isComplete(nutrition)) return null;
 
-  const serving = num(get('serving_quantity'));
   const modified = num(get('last_modified_t'));
   return {
     code, name, brand: firstBrand(get('brands')), unit: unitFromQuantity(get('quantity')),
-    kcal, protein, carbs, fat,
+    ...nutrition,
     fiber: grams(get('fiber_100g')), sugars: grams(get('sugars_100g')), salt: grams(get('salt_100g')),
-    serving_g: serving !== null && serving > 0 && serving <= 2000 ? serving : null,
+    serving_g: serving(get('serving_quantity')),
     serving_label: get('serving_size').trim().slice(0, 60) || null,
     in_ro: inRo, scans, modified_at: modified ? new Date(modified * 1000).toISOString() : null,
   };
@@ -50,14 +48,10 @@ export function offRow(cells: string[], index: Record<string, number>): OffRow |
 const escape = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\r/g, '\\r').replace(/\n/g, '\\n').replaceAll('\0', '');
 
-/** Ordinea trebuie să fie aceeași cu COLUMNS din import-off.ts. */
-export function toCopyLine(row: OffRow): string {
-  return (
-    [
-      row.code, row.name, row.brand, row.unit, row.kcal, row.protein, row.carbs, row.fat, row.fiber, row.sugars,
-      row.salt, row.serving_g, row.serving_label, row.in_ro, row.scans, row.modified_at,
-    ]
-      .map((v) => (v === null ? '\\N' : escape(String(v))))
-      .join('\t') + '\n'
-  );
-}
+/** Coloanele din `off_products`, în ordinea în care se scriu liniile COPY. */
+export const COLUMNS = [
+  'code', 'name', 'brand', 'unit', 'kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugars',
+  'salt', 'serving_g', 'serving_label', 'in_ro', 'scans', 'modified_at',
+] as const satisfies (keyof OffRow)[];
+
+export const toCopyLine = (row: OffRow) => COLUMNS.map((c) => (row[c] === null ? '\\N' : escape(String(row[c])))).join('\t') + '\n';

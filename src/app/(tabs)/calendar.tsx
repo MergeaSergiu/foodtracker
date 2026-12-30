@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useLive } from '@/db/db';
-import { limitFor, listGoals, summaries } from '@/db/diary';
+import { summaries } from '@/db/diary';
 import { useToday } from '@/hooks/use-today';
-import { type Day, MONTHS, monthGrid, parseDay, WEEKDAYS } from '@/lib/dates';
+import { type Day, dayMonth, longDay, MONTHS, monthGrid, parseDay, WEEK_LETTERS } from '@/lib/dates';
 import { count, int } from '@/lib/format';
-import { level, mealOf } from '@/lib/nutrition';
+import { mealOf } from '@/lib/nutrition';
 import { Button, IconButton, Screen, T } from '@/ui/kit';
 import { C, DAY_PAINT } from '@/ui/theme';
 
@@ -20,13 +20,11 @@ export default function CalendarScreen() {
   const cells = monthGrid(shown.getFullYear(), shown.getMonth());
   const days = cells.filter((d) => d !== null);
   const [from, to] = [days[0], days[days.length - 1]];
-  const data = useLive(`month:${from}`, async () => ({ days: await summaries(from, to), goals: await listGoals() }));
+  const data = useLive(`month:${from}`, () => summaries(from, to));
 
   const info = (day: Day) => {
-    const summary = data?.days.get(day);
-    if (!summary || !data) return null;
-    const limit = limitFor(data.goals, day) ?? 2000;
-    return { ...summary, limit, level: level(summary.kcal, limit), missing: day < today ? summary.missing : [] };
+    const summary = data?.get(day);
+    return summary ? { ...summary, missing: day < today ? summary.missing : [] } : null;
   };
   // Ziua curentă nu intră în numărătoare până nu se termină.
   const done = days.filter((d) => d < today).map(info).filter((d) => d !== null);
@@ -53,7 +51,7 @@ export default function CalendarScreen() {
         </View>
       }>
       <View style={s.grid}>
-        {['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'].map((d) => <View key={d} style={s.cell}><T size={12} w={500} color={C.ink} style={{ textAlign: 'center' }}>{d}</T></View>)}
+        {WEEK_LETTERS.map((d) => <View key={d} style={s.cell}><T size={12} w={500} color={C.ink} style={{ textAlign: 'center' }}>{d}</T></View>)}
         {cells.map((day, i) => {
           if (!day) return <View key={`gol-${i}`} style={s.cell} />;
           const d = info(day);
@@ -63,9 +61,9 @@ export default function CalendarScreen() {
             <View key={day} style={s.cell}>
               <Pressable
                 accessibilityRole="button" accessibilityState={{ selected: day === selected }} disabled={day > today} onPress={() => open(day)} accessibilityHint="Deschide ziua"
-                accessibilityLabel={`${n} ${MONTHS[shown.getMonth()]}, ${d ? `${int(d.kcal)} kcal` : 'fără date'}${d?.missing.length ? ', masă lipsă' : ''}`}
+                accessibilityLabel={`${dayMonth(parseDay(day))}, ${d ? `${int(d.kcal)} kcal` : 'fără date'}${d?.missing.length ? ', masă lipsă' : ''}`}
                 style={({ pressed }) => [s.day, { backgroundColor: bg }, day === today && s.today, day === selected && s.selected, pressed && { opacity: 0.6 }]}>
-                <T size={14} w={600} color={fg} maxFontSizeMultiplier={1}>{n}</T>
+                <T w={600} color={fg} maxFontSizeMultiplier={1}>{n}</T>
                 <T size={11} color={fg} maxFontSizeMultiplier={1} numberOfLines={1}>{d ? int(d.kcal) : day < today ? 'gol' : ''}</T>
               </Pressable>
               {!!d?.missing.length && <View style={s.mark}><T size={10} w={600} color={C.white} maxFontSizeMultiplier={1}>!</T></View>}
@@ -82,7 +80,7 @@ export default function CalendarScreen() {
       {selected && (
         <View style={s.detail}>
           <View style={{ flex: 1 }}>
-            <T size={12}>{WEEKDAYS[parseDay(selected).getDay()]}, {Number(selected.slice(8))} {MONTHS[shown.getMonth()]}</T>
+            <T size={12}>{longDay(selected)}</T>
             <T size={18} w={600}>{detail ? `${int(detail.kcal)} kcal` : 'Nimic adăugat'}</T>
             {detail && (
               <T size={12}>

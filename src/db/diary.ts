@@ -1,9 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 
 import { addDays, type Day } from '@/lib/dates';
-import { type DayStatus, type Meal, missingMeals, type Per100, type Unit } from '@/lib/nutrition';
+import { type DayStatus, type Level, level, type Meal, MEALS, missingMeals, type Per100, type Unit } from '@/lib/nutrition';
 
-import { all, changed, first, run, transaction } from './db';
+import { all, changed, edit, first, run, transaction, upsert } from './db';
 import { type Food, remember } from './foods';
 
 export type Entry = Per100 & {
@@ -36,26 +36,23 @@ export async function addEntry(day: Day, meal: Meal, food: Food, qty: number): P
 }
 
 export async function updateEntry(id: string, meal: Meal, qty: number) {
-  await run('update diary_entries set meal = ?, qty = ?, dirty = 1, updated_at = max(?, updated_at + 1) where id = ?', meal, qty, Date.now(), id);
+  await edit('diary_entries', 'id', [id], { meal, qty });
   changed();
 }
 
 /** Fiecare aliment cu masa lui, ca „Anulează” să le pună înapoi și când veneau din mese diferite. */
 export async function moveEntries(moves: { id: string; meal: Meal }[]) {
   await transaction(async () => {
-    for (const { id, meal } of moves) {
-      await run('update diary_entries set meal = ?, dirty = 1, updated_at = max(?, updated_at + 1) where id = ?', meal, Date.now(), id);
+    for (const { id: meal } of MEALS) {
+      const ids = moves.filter((m) => m.meal === meal).map((m) => m.id);
+      if (ids.length) await edit('diary_entries', 'id', ids, { meal });
     }
   });
   changed();
 }
 
 export async function setEntriesDeleted(ids: string[], deleted: boolean) {
-  await transaction(async () => {
-    for (const id of ids) {
-      await run('update diary_entries set deleted = ?, dirty = 1, updated_at = max(?, updated_at + 1) where id = ?', deleted ? 1 : 0, Date.now(), id);
-    }
-  });
+  await edit('diary_entries', 'id', ids, { deleted: deleted ? 1 : 0 });
   changed();
 }
 
@@ -75,19 +72,18 @@ export async function copyMeal(from: Day, meal: Meal, to: Day): Promise<string[]
 export type Goal = { valid_from: Day; kcal: number };
 export const listGoals = () => all<Goal>('select valid_from, kcal from goals where deleted = 0 order by valid_from');
 
+export const DEFAULT_LIMIT = 2000;
+
 /** Limita valabilă în ziua dată; zilele dinainte de prima limită o folosesc pe prima. */
-export function limitFor(goals: Goal[], day: Day): number | null {
-  let found = goals[0]?.kcal ?? null;
+function limitFor(goals: Goal[], day: Day): number {
+  let found = goals[0]?.kcal ?? DEFAULT_LIMIT;
   for (const g of goals) if (g.valid_from <= day) found = g.kcal;
   return found;
 }
+export const getLimit = async (day: Day) => limitFor(await listGoals(), day);
 
 export async function setLimit(from: Day, kcal: number) {
-  await run(
-    `insert into goals (valid_from, kcal, updated_at) values (?, ?, ?)
-     on conflict (valid_from) do update set kcal = excluded.kcal, deleted = 0, dirty = 1, updated_at = max(excluded.updated_at, updated_at + 1)`,
-    from, kcal, Date.now(),
-  );
+  await upsert('goals', 'valid_from', { valid_from: from, kcal });
   changed();
 }
 
@@ -95,31 +91,42 @@ export async function setLimit(from: Day, kcal: number) {
 
 const NO_STATUS: DayStatus = { skipped: [], complete: false };
 
-export async function getStatus(day: Day): Promise<DayStatus> {
-  const row = await first<{ skipped: string; complete: number }>('select skipped, complete from day_status where day = ? and deleted = 0', day);
-  return row ? { skipped: JSON.parse(row.skipped), complete: row.complete === 1 } : NO_STATUS;
+/** Zilele fără nimic marcat lipsesc din rezultat. */
+export async function statuses(from: Day, to: Day): Promise<Map<Day, DayStatus>> {
+  const rows = await all<{ day: Day; skipped: string; complete: number }>(
+    'select day, skipped, complete from day_status where deleted = 0 and day between ? and ?', from, to);
+  return new Map(rows.map((r) => [r.day, { skipped: JSON.parse(r.skipped), complete: r.complete === 1 }]));
 }
 
 export async function setStatus(day: Day, status: DayStatus) {
-  await run(
-    `insert into day_status (day, skipped, complete, updated_at) values (?, ?, ?, ?)
-     on conflict (day) do update set skipped = excluded.skipped, complete = excluded.complete, deleted = 0, dirty = 1, updated_at = max(excluded.updated_at, updated_at + 1)`,
-    day, JSON.stringify(status.skipped), status.complete ? 1 : 0, Date.now(),
-  );
+  await upsert('day_status', 'day', { day, skipped: JSON.stringify(status.skipped), complete: status.complete ? 1 : 0 });
   changed();
+}
+
+/** „Am sărit masa” și „Anulează”. Anularea redeschide și o zi marcată completă. */
+export const setSkipped = (day: Day, status: DayStatus, meal: Meal, on: boolean) =>
+  setStatus(day, on ? { ...status, skipped: [...status.skipped, meal] } : { complete: false, skipped: status.skipped.filter((m) => m !== meal) });
+
+export type DayData = { entries: Entry[]; status: DayStatus; limit: number };
+
+/** Tot ce arată ecranele unei zile. */
+export async function loadDay(day: Day): Promise<DayData> {
+  return { entries: await listDay(day), status: (await statuses(day, day)).get(day) ?? NO_STATUS, limit: await getLimit(day) };
 }
 
 // ───────────── Calendar ─────────────
 
-export type DaySummary = { day: Day; kcal: number; missing: Meal[] };
+export type DaySummary = { kcal: number; limit: number; level: Level; missing: Meal[] };
 
 export async function summaries(from: Day, to: Day): Promise<Map<Day, DaySummary>> {
   const rows = await all<{ day: Day; kcal: number; meals: string }>(
     `select day, sum(round(kcal * qty / 100)) kcal, group_concat(distinct meal) meals
      from diary_entries where deleted = 0 and day between ? and ? group by day`, from, to);
-  const statuses = await all<{ day: Day; skipped: string; complete: number }>('select * from day_status where deleted = 0 and day between ? and ?', from, to);
-  const byDay = new Map(statuses.map((s) => [s.day, { skipped: JSON.parse(s.skipped), complete: s.complete === 1 } as DayStatus]));
-  return new Map(rows.map((r) => [r.day, { day: r.day, kcal: r.kcal, missing: missingMeals(r.meals.split(',') as Meal[], byDay.get(r.day)) }]));
+  const [marked, goals] = [await statuses(from, to), await listGoals()];
+  return new Map(rows.map(({ day, kcal, meals }) => {
+    const limit = limitFor(goals, day);
+    return [day, { kcal, limit, level: level(kcal, limit), missing: missingMeals(meals.split(',') as Meal[], marked.get(day)) }];
+  }));
 }
 
 export type TopFood = { food_key: string; name: string; times: number; kcal: number };
@@ -137,14 +144,7 @@ export type Weight = { day: Day; kg: number };
 export const listWeights = () => all<Weight>('select day, kg from weights where deleted = 0 order by day');
 
 export async function setWeight(day: Day, kg: number | null) {
-  if (kg === null) {
-    await run('update weights set deleted = 1, dirty = 1, updated_at = max(?, updated_at + 1) where day = ?', Date.now(), day);
-  } else {
-    await run(
-      `insert into weights (day, kg, updated_at) values (?, ?, ?)
-       on conflict (day) do update set kg = excluded.kg, deleted = 0, dirty = 1, updated_at = max(excluded.updated_at, updated_at + 1)`,
-      day, kg, Date.now(),
-    );
-  }
+  if (kg === null) await edit('weights', 'day', [day], { deleted: 1 });
+  else await upsert('weights', 'day', { day, kg });
   changed();
 }
