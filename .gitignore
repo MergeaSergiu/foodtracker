@@ -46,6 +46,9 @@ supabase/.temp/
 *.dump
 *.csv.gz
 
+# rapoartele de securitate rămân doar pe calculator, pentru că repository-ul e public
+/docs/security-audit*
+
 # generated native folders
 /ios
 /android

@@ -10,8 +10,8 @@ The project's short rules, which apply to every change (in Romanian):
 
 ## How to work
 
-1. Before any change, run `git fetch origin` and check that local `main` is up to date with `origin/main`. If it is only behind, fast-forward it.
-2. Work on a new branch started from the updated `main`, not directly on `main`.
+1. Before any change, and after every merge on GitHub, bring local `main` up to date with GitHub: `git fetch origin`, then `git fetch origin main:main` (on `main` itself, `git merge --ff-only origin/main`). If it cannot be fast-forwarded, stop and ask.
+2. Start a new branch from the updated `main`; do not work directly on `main`. If the previous update is not merged yet, say so before building on top of it.
 3. Commit locally. The owner pushes to GitHub and builds the APK, unless they ask otherwise.
 4. Do not change `extra.eas.projectId`, `owner` or `android.package` in `app.json`. Installing a new version over the old one depends on them.
 5. Never commit `.env`, secret keys or the database URL. Only the publishable key goes into the app.
@@ -39,6 +39,17 @@ The code in `src` runs against real SQL, on Node's SQLite. Only the phone's modu
 - Change an existing test only when the behavior changes on purpose, never just to make it pass.
 - When a test file is added, or starts covering something new, update the table in `AGENTS.md`.
 - Not covered: screens, the camera, the Postgres rules and the iPhone widget. Try those in the app, on Android in a release build.
+
+## Agents
+
+Two agents are in `.claude/agents`. Ask for them by name, for example "use the code-reviewer agent".
+
+- **code-reviewer** looks for slow, duplicated, unused or needlessly complex code, runs all the tests, and adds or updates tests for what changed. It commits its fixes on a separate `revizuire-<date>` branch, to be checked before merging.
+- **security-auditor** checks the app's security and changes no code. Every run adds a dated entry at the end of `docs/security-audit-log.md`; older entries are never edited.
+
+The audit log and any other audit report stay only on the owner's computer, because the repository is public. `.gitignore` leaves out `docs/security-audit*`. Never commit them, and do not describe unfixed security problems in committed files, commit messages or pull requests.
+
+The auditor uses Cloudflare's `security-audit` skill, copied unchanged into `.claude/skills/security-audit` with its MIT license, from [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill), commit `ff8913c`. To update it, replace the whole folder.
 
 ## Architecture
 
@@ -78,6 +89,8 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 | `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
 | `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products |
 | `tests` | Vitest tests, `support.ts` and the fakes in `fakes/` |
+| `docs` | `security-audit-log.md`, the findings of every security audit. Local only, not in Git |
+| `.claude` | The agents and the security skill |
 | `.github/workflows` | `teste.yml` on push and PR; `saptamanal.yml` for the weekly import and backup |
 
 ## Screens and features
