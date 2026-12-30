@@ -50,18 +50,21 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 - **Sync** (`src/db/sync.ts`). Photos first, then push and pull for each table. It runs at startup, when the app returns to the foreground, after writes, and every 30 s while the last attempt has failed. `updated_at` is the phone's clock and decides which change wins; `synced_at` is the server's clock and is only used as a cursor.
 - **Session** (`src/db/session.tsx`). The active account is remembered on the phone, so the diary opens offline too. Signing out sends whatever is pending first, then deletes the local data.
 - **Search and scanning** (`src/db/catalog.ts`, `src/db/foods.ts`). For a barcode: the user's own products, then the Supabase catalog, then the Open Food Facts API; offline, products already seen. Search by name uses the SQL function `search_foods`, with the user's own products listed first.
+- **Widget** (`src/widget`). Reads the same SQLite data and is redrawn whenever the data changes. See the Widget section.
 - **Notifications** (`src/lib/reminders.ts` makes the plan, `src/hooks/use-reminders.ts` schedules it). They are local and are rescheduled whenever the data changes.
 
 ## Structure
 
 | Location | Contents |
 | --- | --- |
+| `index.js` | The app's entry point: registers the Android widget, then starts Expo Router |
 | `src/app` | The screens. `_layout.tsx` loads the fonts and guards the routes by session |
 | `src/app/(tabs)` | The four tabs and their tab bar |
 | `src/db` | `db.ts` (SQLite, migrations, `useLive`), `diary.ts` (diary, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `session.tsx` |
-| `src/hooks` | `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts` |
-| `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`. The exception is `supabase.ts`, the client |
+| `src/hooks` | `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts`, `use-widget.ts` (redraws the widget, opens its scan link) |
+| `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`, `widget.ts`. The exception is `supabase.ts`, the client |
 | `src/ui` | `kit.tsx` (shared components), `plate.tsx`, `icon.tsx`, `theme.ts` (colors and fonts), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
+| `src/widget` | The home screen widget: its data, the Android and iOS layouts, and one `update` file per platform |
 | `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
 | `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products |
 | `tests` | Vitest tests |
@@ -119,5 +122,16 @@ The common parameters are `zi` (the day, `YYYY-MM-DD`, left out for today) and `
 - Deleting, moving and quick-adding show a message with "Anulează" (Undo), through `showToast`.
 - Icon-only buttons have a `label` for screen readers, and pressable elements have an `accessibilityRole`.
 - Small controls get a `hitSlop`, so they are easy to tap.
+
+## Widget
+
+- It shows today's calories, what is left of the limit, and the macros. Android has two sizes, both resizable: `SumarLat` (wide, 4×2) and `SumarMic` (small, 2×2). The names in `app.json` must match `WIDGETS` in `src/widget/update.android.tsx`.
+- Tapping it opens the app; the scan button on the wide one opens `foodtracker://scaneaza`.
+- `src/lib/widget.ts` formats everything shown (`dayWidget`, tested in `tests/widget.test.ts`), and `src/widget/data.ts` reads the day from SQLite. Signed out, it shows "Intră în cont" (Sign in).
+- Android uses `react-native-android-widget`. It can draw the widget with the app closed, so `registerWidget()` is called in `index.js`, not in a screen. It also redraws about every 30 minutes, which moves it to the new day after midnight.
+- `summary-android.tsx` uses only that library's components (`FlexWidget`, `TextWidget`, `SvgWidget`), not React Native's, and needs `'use no memo'`, because the library calls the components without React.
+- iOS uses `expo-widgets` (`summary-ios.tsx`). It has not been run on an iPhone yet. The package is excluded from Android in `package.json`, under `expo.autolinking`.
+- `update.tsx` is the empty web version. It must stay `.tsx`: as `.ts`, Metro would pick it over `update.android.tsx`.
+- Changes to the widget settings in `app.json` need a new build.
 
 Update this file when the routes, the tables or the data flow change.

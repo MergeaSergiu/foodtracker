@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { REQUIRED_COLUMNS, offRow, toCopyLine } from '../scripts/off-row';
-import { addDays, dayTitle, isDay, monthGrid } from '@/lib/dates';
+import { addDays, dayTitle, isDay, monthGrid, weekOf } from '@/lib/dates';
 import { count, dec, int, parseNumber, parseTime } from '@/lib/format';
 import { energyFits, level, macroGoals, missingMeals, suggestLimit, totals } from '@/lib/nutrition';
 import { energy, grams, isValidBarcode, normalizeBarcode, unitFromQuantity } from '@/lib/off';
@@ -65,6 +65,9 @@ describe('zile', () => {
     expect(isDay(undefined)).toBe(false);
   });
   it('începe săptămâna luni', () => {
+    // Săptămâna trece peste an și începe luni, și când ziua e duminică.
+    expect(weekOf('2026-12-29')).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+    expect(weekOf('2026-12-27')[0]).toBe('2026-12-21');
     expect(monthGrid(2026, 11).slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);
     expect(dayTitle('2026-12-27', '2026-12-28')).toBe('Ieri, 27 decembrie');
   });

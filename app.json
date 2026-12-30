@@ -63,6 +63,67 @@
           "color": "#1F4FC4",
           "defaultChannel": "remindere"
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./src/ui/fonts/Rubik_400Regular.ttf",
+            "./src/ui/fonts/Rubik_500Medium.ttf",
+            "./src/ui/fonts/Rubik_600SemiBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "SumarLat",
+              "label": "Sumarul zilei",
+              "description": "Caloriile și macronutrienții de azi",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/images/widget-lat.png"
+            },
+            {
+              "name": "SumarMic",
+              "label": "Calorii azi",
+              "description": "Caloriile și macronutrienții de azi",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/images/widget-mic.png"
+            }
+          ]
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "ro.foodtracker.app.widget",
+          "groupIdentifier": "group.ro.foodtracker.app",
+          "widgets": [
+            {
+              "name": "Sumar",
+              "displayName": "Sumarul zilei",
+              "description": "Caloriile și macronutrienții de azi",
+              "android": null,
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./src/widget/summary-ios.tsx"
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {
@@ -79,6 +140,9 @@
         "projectId": "772e6361-5343-46b1-bdb2-cfb7b0204bd7"
       }
     },
-    "owner": "sergius-team"
+    "owner": "sergius-team",
+    "ios": {
+      "bundleIdentifier": "ro.foodtracker.app"
+    }
   }
 }
