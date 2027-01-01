@@ -9,7 +9,7 @@ import { type Day, MONTHS, parseDay } from '@/lib/dates';
 import { dec, parseNumber } from '@/lib/format';
 import { Button, Field, H2, Header, IconButton, Note, Screen, T } from '@/ui/kit';
 import { C } from '@/ui/theme';
-import { showToast } from '@/ui/toast';
+import { showUndo } from '@/ui/toast';
 
 const label = (day: Day) => `${parseDay(day).getDate()} ${MONTHS[parseDay(day).getMonth()].slice(0, 3)}`;
 
@@ -26,7 +26,7 @@ export default function WeightScreen() {
   };
   const remove = async (w: Weight) => {
     await setWeight(w.day, null);
-    showToast('Măsurarea a fost ștearsă', { label: 'Anulează', onPress: () => void setWeight(w.day, w.kg) });
+    showUndo('Măsurarea a fost ștearsă', () => setWeight(w.day, w.kg));
   };
   const recent = (weights ?? []).slice(-90);
   return (
@@ -46,7 +46,7 @@ export default function WeightScreen() {
       {recent.toReversed().map((w) => (
         <View key={w.day} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 42 }}>
           <T style={{ flex: 1 }}>{label(w.day)} {parseDay(w.day).getFullYear()}</T>
-          <T size={14} w={500}>{dec(w.kg)} kg</T>
+          <T w={500}>{dec(w.kg)} kg</T>
           <IconButton name="trash" label={`Șterge măsurarea din ${label(w.day)}`} color={C.ink} onPress={() => remove(w)} />
         </View>
       ))}
@@ -69,7 +69,7 @@ function Chart({ data }: { data: Weight[] }) {
   const change = last.kg - first.kg;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Greutatea de la ${dec(first.kg)} la ${dec(last.kg)} kg`} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-      <T size={14} w={500}>{Math.abs(change) < 0.05 ? 'La fel ca la început' : `${change > 0 ? '+' : '−'}${dec(Math.abs(change))} kg din ${label(first.day)}`}</T>
+      <T w={500}>{Math.abs(change) < 0.05 ? 'La fel ca la început' : `${change > 0 ? '+' : '−'}${dec(Math.abs(change))} kg din ${label(first.day)}`}</T>
       {width > 0 && (
         <Svg width={width} height={HEIGHT}>
           {[middle + half, middle - half].map((kg) => <Line key={kg} x1={0} x2={width} y1={y(kg)} y2={y(kg)} stroke={C.pale} strokeWidth={1} />)}

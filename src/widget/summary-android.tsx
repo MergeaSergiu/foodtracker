@@ -4,13 +4,13 @@
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 
 import type { DayWidget } from '@/lib/widget';
-import { MACROS } from '@/lib/nutrition';
+import { PATHS } from '@/ui/icon-paths';
 import { C, FONT, type Weight } from '@/ui/theme';
 
 type Hex = `#${string}`;
 const hex = (color: string) => color as Hex;
 
-const SCAN = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6"/></svg>`;
+const SCAN = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS.scan}"/></svg>`;
 
 // Widgetul are o înălțime fixă, deci textul nu crește odată cu setarea telefonului.
 const T = ({ text, size, w = 400, color = C.navy, bottom = 0 }: { text: string; size: number; w?: Weight; color?: string; bottom?: number }) => (
@@ -96,7 +96,7 @@ export function SummaryWidget({ data, width, height }: Props) {
                 <T text={`${m.grams} g`} size={14} w={600} />
                 <T text={` / ${m.goal}`} size={12} color={C.ink} bottom={1} />
               </FlexWidget>
-              <Bar value={m.progress} width={column} height={6} color={MACROS.find((x) => x.id === m.id)!.color} />
+              <Bar value={m.progress} width={column} height={6} color={m.color} />
             </FlexWidget>
           ))}
         </FlexWidget>

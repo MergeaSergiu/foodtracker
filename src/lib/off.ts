@@ -1,6 +1,7 @@
 /** Reguli comune pentru datele Open Food Facts, folosite de aplicație și de scriptul de import. */
 
 export type Nutrition = { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
+export const isComplete = (n: Nutrition) => n.kcal !== null && n.protein !== null && n.carbs !== null && n.fat !== null;
 
 export function num(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
@@ -23,6 +24,12 @@ export function energy(kcal: unknown, kj: unknown): number | null {
   const joules = num(kj);
   if (joules !== null && joules >= 0 && joules / 4.184 <= 950) return round(joules / 4.184);
   return null;
+}
+
+/** Porția de pe ambalaj, în grame. */
+export function serving(value: unknown): number | null {
+  const n = num(value);
+  return n !== null && n > 0 && n <= 2000 ? n : null;
 }
 
 /** Forma standard a unui cod de bare: 8 cifre pentru EAN-8, altfel 13 (UPC-A primește un zero în față). */

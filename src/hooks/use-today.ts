@@ -1,7 +1,8 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { today } from '@/lib/dates';
+import { type Day, isDay, today } from '@/lib/dates';
 
 /** Ziua curentă, actualizată și dacă aplicația rămâne deschisă peste miezul nopții. */
 export function useToday() {
@@ -16,4 +17,12 @@ export function useToday() {
     };
   }, []);
   return day;
+}
+
+/** Ziua arătată de ecran, din parametrul `zi`; fără el, ziua curentă. */
+export function useShownDay() {
+  const { zi } = useLocalSearchParams<{ zi?: string }>();
+  const now = useToday();
+  const go = (next: Day) => router.setParams({ zi: next === now ? undefined : next });
+  return { day: isDay(zi) ? zi : now, today: now, go };
 }

@@ -1,33 +1,17 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
-import { onRefresh } from '@/db/db';
 import { updateWidget } from '@/widget/update';
 
-let queue = Promise.resolve();
-let timer: ReturnType<typeof setTimeout> | undefined;
-function refreshWidget() {
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    queue = queue.then(updateWidget).catch((error) => console.warn('Widget', error));
-  }, 300);
-}
+import { followData } from './follow-data';
+
+const follow = followData('Widget', 300, updateWidget);
 
 /** Widgetul de pe ecranul telefonului urmează jurnalul: la fiecare schimbare, la sincronizare și la intrarea în cont sau ieșirea din el. */
 export function useWidget(signedIn: boolean) {
-  useEffect(() => {
-    refreshWidget();
-    const offData = onRefresh(refreshWidget);
-    const app = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshWidget();
-    });
-    return () => {
-      offData();
-      app.remove();
-    };
-  }, [signedIn]);
+  useEffect(() => follow(signedIn), [signedIn]);
 }
 
 /**

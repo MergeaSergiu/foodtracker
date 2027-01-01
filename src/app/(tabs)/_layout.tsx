@@ -10,21 +10,23 @@ import { C } from '@/ui/theme';
 
 const NAMES: Record<string, string> = { index: 'Azi', calendar: 'Calendar', progres: 'Progres', limita: 'Limita' };
 
+/** La prima conectare așteptăm jurnalul din cont; limita se cere doar dacă nu există una. */
+function Waiting({ loaded }: { loaded: boolean }) {
+  const sync = useSyncStatus();
+  if (loaded && (sync.last !== null || sync.state === 'failed')) return <Redirect href="/inceput" />;
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: C.sky }}>
+      <ActivityIndicator color={C.navy} size="large" />
+      <T>Se încarcă jurnalul</T>
+    </View>
+  );
+}
+
 export default function TabsLayout() {
   const goals = useLive('goals', listGoals);
-  const sync = useSyncStatus();
   const insets = useSafeAreaInsets();
 
-  if (!goals?.length) {
-    // La prima conectare așteptăm jurnalul din cont; limita se cere doar dacă nu există una.
-    if (goals && (sync.last !== null || sync.state === 'failed')) return <Redirect href="/inceput" />;
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: C.sky }}>
-        <ActivityIndicator color={C.navy} size="large" />
-        <T>Se încarcă jurnalul</T>
-      </View>
-    );
-  }
+  if (!goals?.length) return <Waiting loaded={goals !== undefined} />;
   return (
     <Tabs
       screenOptions={{ headerShown: false }}

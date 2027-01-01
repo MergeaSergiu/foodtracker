@@ -1,6 +1,8 @@
 import { openDatabaseAsync, type SQLiteBindValue, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 
+import { emitter } from '@/lib/emitter';
+
 const SYNCED = 'updated_at integer not null, deleted integer not null default 0, dirty integer not null default 1';
 
 /** Fiecare element e o versiune a bazei locale. Se adaugă la final, nu se modifică cele vechi. */
@@ -23,7 +25,6 @@ const MIGRATIONS = [
    create index foods_barcode on foods (barcode);
    create table meta (key text primary key, value text not null);`,
 ];
-export const SYNCED_TABLES = ['diary_entries', 'community_products', 'goals', 'weights', 'day_status', 'favorites'] as const;
 
 let opening: Promise<SQLiteDatabase> | undefined;
 
@@ -40,7 +41,12 @@ async function open() {
   return db;
 }
 
-const database = () => (opening ??= open());
+/** O deschidere eșuată nu se ține minte, ca următoarea citire să încerce din nou. */
+const database = () =>
+  (opening ??= open().catch((error) => {
+    opening = undefined;
+    throw error;
+  }));
 
 export async function all<T>(sql: string, ...args: SQLiteBindValue[]): Promise<T[]> {
   return (await database()).getAllAsync<T>(sql, args);
@@ -61,30 +67,51 @@ export function transaction(work: () => Promise<void>): Promise<void> {
   return next;
 }
 
+// ───────────── Rânduri sincronizate ─────────────
+// `updated_at` crește mereu, chiar dacă ceasul telefonului a rămas în urmă, altfel serverul ar ignora modificarea.
+
+type Values = Record<string, SQLiteBindValue>;
+
+/** Modifică rândurile cu aceste chei și le marchează pentru trimitere. */
+export function edit(table: string, key: string, ids: string[], values: Values) {
+  const set = Object.keys(values).map((c) => `${c} = ?`).join(', ');
+  return run(
+    `update ${table} set ${set}, dirty = 1, updated_at = max(?, updated_at + 1) where ${key} in (${ids.map(() => '?').join(', ')})`,
+    ...Object.values(values), Date.now(), ...ids,
+  );
+}
+
+/** Adaugă rândul sau îl înlocuiește pe cel cu aceeași cheie. Valorile din `once` se scriu doar la adăugare. */
+export function upsert(table: string, key: string, values: Values, once: Values = {}) {
+  const row: Values = { deleted: 0, ...values };
+  const all: Values = { ...row, ...once, updated_at: Date.now() };
+  const columns = Object.keys(all);
+  const set = Object.keys(row).filter((c) => c !== key).map((c) => `${c} = excluded.${c}`).join(', ');
+  return run(
+    `insert into ${table} (${columns.join(', ')}) values (${columns.map(() => '?').join(', ')})
+     on conflict (${key}) do update set ${set}, dirty = 1, updated_at = max(excluded.updated_at, updated_at + 1)`,
+    ...Object.values(all),
+  );
+}
+
 // ───────────── Reîmprospătarea ecranelor ─────────────
 
 let version = 0;
-const screens = new Set<() => void>();
-const writers = new Set<() => void>();
+const screens = emitter();
+const writers = emitter();
+/** La orice schimbare a datelor, inclusiv după ce sosesc de pe server. */
+export const onRefresh = screens.subscribe;
+export const onUserChange = writers.subscribe;
 
 /** Datele locale s-au schimbat: ecranele recitesc. */
 export function refresh() {
   version++;
-  screens.forEach((f) => f());
+  screens.emit();
 }
 /** Utilizatorul a schimbat ceva: ecranele recitesc, iar sincronizarea și notificările se reiau. */
 export function changed() {
   refresh();
-  writers.forEach((f) => f());
-}
-export function onUserChange(listener: () => void) {
-  writers.add(listener);
-  return () => void writers.delete(listener);
-}
-/** La orice schimbare a datelor, inclusiv după ce sosesc de pe server. */
-export function onRefresh(listener: () => void) {
-  screens.add(listener);
-  return () => void screens.delete(listener);
+  writers.emit();
 }
 
 /**
@@ -116,17 +143,4 @@ export async function getMeta<T>(key: string): Promise<T | null> {
 }
 export async function setMeta(key: string, value: unknown) {
   await run('insert into meta (key, value) values (?, ?) on conflict (key) do update set value = excluded.value', key, JSON.stringify(value));
-}
-
-export async function dirtyCount(): Promise<number> {
-  const parts = SYNCED_TABLES.map((t) => `select count(*) n from ${t} where dirty = 1`).join(' union all ');
-  return (await first<{ n: number }>(`select sum(n) n from (${parts})`))?.n ?? 0;
-}
-
-/** Șterge tot de pe telefon. Datele sincronizate rămân în cont. */
-export async function wipe() {
-  await transaction(async () => {
-    for (const table of [...SYNCED_TABLES, 'foods', 'meta']) await run(`delete from ${table}`);
-  });
-  refresh();
 }

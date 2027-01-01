@@ -6,8 +6,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, type IconName } from './icon';
-import { C, FONT, type Weight } from './theme';
+import { Icon } from './icon';
+import type { IconName } from './icon-paths';
+import { C, FONT, SHEET, type Weight } from './theme';
 
 type TProps = TextProps & { size?: number; w?: Weight; color?: string };
 
@@ -18,6 +19,7 @@ export function T({ size = 14, w = 400, color = C.navy, style, ...rest }: TProps
   return <Text maxFontSizeMultiplier={1.3} {...rest} style={[{ fontVariant: plain ? [] : ['tabular-nums'], fontFamily: FONT[w], fontSize: size, color }, style]} />;
 }
 
+export const H1 = (props: TProps) => <T size={20} w={600} accessibilityRole="header" {...props} />;
 export const H2 = (props: TProps) => <T size={15} w={600} accessibilityRole="header" {...props} />;
 
 type ButtonProps = {
@@ -40,8 +42,8 @@ export function Button({ label, onPress, icon, kind = 'primary', small, disabled
       style={({ pressed }) => [
         s.button, small && s.small, { backgroundColor: k.bg, borderColor: k.border, opacity: disabled ? 0.45 : pressed ? 0.75 : 1 }, style,
       ]}>
-      {icon && <Icon name={icon} color={k.fg} size={16} />}
-      <T size={14} w={600} color={k.fg} numberOfLines={1}>{label}</T>
+      {icon && <Icon name={icon} color={k.fg} />}
+      <T w={600} color={k.fg} numberOfLines={1}>{label}</T>
     </Pressable>
   );
 }
@@ -54,14 +56,14 @@ export function LinkButton({ label, onPress, color = C.blue, style }: { label: s
   );
 }
 
-export function IconButton({ name, label, color = C.navy, bg, size = 36, iconSize = 16, filled, ...rest }: Omit<PressableProps, 'style' | 'children'> & {
-  name: IconName; label: string; color?: string; bg?: string; size?: number; iconSize?: number; filled?: boolean;
+export function IconButton({ name, label, color = C.navy, bg, size = 36, filled, ...rest }: Omit<PressableProps, 'style' | 'children'> & {
+  name: IconName; label: string; color?: string; bg?: string; size?: number; filled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={label} hitSlop={4} {...rest}
       style={({ pressed }) => [s.center, { width: size, height: size, borderRadius: 10, backgroundColor: bg, opacity: rest.disabled ? 0.35 : pressed ? 0.6 : 1 }]}>
-      <Icon name={name} color={color} size={iconSize} filled={filled} />
+      <Icon name={name} color={color} filled={filled} />
     </Pressable>
   );
 }
@@ -116,7 +118,7 @@ export function Field({ label, unit, error, style, ...input }: TextInputProps & 
 export function Search({ value, onChange, placeholder, bg = C.white, autoFocus }: { value: string; onChange: (v: string) => void; placeholder: string; bg?: string; autoFocus?: boolean }) {
   return (
     <View style={[s.search, { backgroundColor: bg }]}>
-      <Icon name="search" color={C.navy} size={16} />
+      <Icon name="search" color={C.navy} />
       <TextInput
         value={value} onChangeText={onChange} placeholder={placeholder} accessibilityLabel={placeholder} placeholderTextColor={C.ink}
         autoCorrect={false} autoFocus={autoFocus} returnKeyType="search" selectionColor={C.blue} maxFontSizeMultiplier={1.3} style={[s.input, { fontFamily: FONT[500], fontSize: 14 }]}
@@ -152,13 +154,20 @@ export function Row({ label, detail, onPress }: { label: string; detail?: string
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.navRow, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={s.flex}>
-        <T size={14} w={500}>{label}</T>
+        <T w={500}>{label}</T>
         {detail && <T size={12} color={C.ink}>{detail}</T>}
       </View>
-      <Icon name="next" color={C.navy} size={16} />
+      <Icon name="next" color={C.navy} />
     </Pressable>
   );
 }
+
+/** Bară de progres; `value` este între 0 și 1, iar ce trece de 1 o umple. */
+export const Bar = ({ value, color, height = 6, track = C.pale }: { value: number; color: string; height?: number; track?: string }) => (
+  <View style={{ height, borderRadius: height / 2, backgroundColor: track, overflow: 'hidden' }}>
+    <View style={{ height, borderRadius: height / 2, backgroundColor: color, width: `${Math.min(100, value * 100)}%` }} />
+  </View>
+);
 
 export const Note = ({ children, tone }: PropsWithChildren<{ tone?: 'warn' }>) => (
   <View accessibilityLiveRegion="polite" style={[s.note, tone && { backgroundColor: C.amber }]}>
@@ -175,7 +184,7 @@ const s = StyleSheet.create({
   small: { minHeight: 38, borderRadius: 10, paddingHorizontal: 12, gap: 8 },
   link: { minHeight: 40, justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -10, minHeight: 40 },
-  sheet: { flexGrow: 1, backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 24 },
+  sheet: { ...SHEET, flexGrow: 1, paddingTop: 24 },
   footer: { backgroundColor: C.white, paddingHorizontal: 20, paddingTop: 8, gap: 8 },
   field: { borderRadius: 12, borderWidth: 1.5, backgroundColor: C.pale, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
   input: { flex: 1, minWidth: 0, minHeight: 30, padding: 0, color: C.navy, fontFamily: FONT[500], fontSize: 16, outlineWidth: 0 },

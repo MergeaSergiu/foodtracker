@@ -1,7 +1,7 @@
 import { plain } from '@/lib/format';
 import type { Meal, Per100, Unit } from '@/lib/nutrition';
 
-import { all, changed, first, run } from './db';
+import { all, changed, edit, first, run, upsert } from './db';
 
 export type Food = Omit<Per100, 'kcal'> & {
   /** `own:<uuid>`, `off:<cod>` sau `usda:<id>` */
@@ -38,20 +38,13 @@ export const productByBarcode = (code: string) =>
 
 export type ProductInput = Omit<Product, 'updated_at' | 'photo_path'>;
 
-export async function saveProduct(p: ProductInput) {
-  await run(
-    `insert into community_products (id, barcode, name, brand, unit, kcal, protein, carbs, fat, status, photo_local, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     on conflict (id) do update set barcode = excluded.barcode, name = excluded.name, brand = excluded.brand, unit = excluded.unit,
-       kcal = excluded.kcal, protein = excluded.protein, carbs = excluded.carbs, fat = excluded.fat, status = excluded.status,
-       photo_local = excluded.photo_local, deleted = 0, dirty = 1, updated_at = max(excluded.updated_at, updated_at + 1)`,
-    p.id, p.barcode, p.name, p.brand, p.unit, p.kcal, p.protein, p.carbs, p.fat, p.status, p.photo_local, Date.now(), Date.now(),
-  );
+export async function saveProduct(product: ProductInput) {
+  await upsert('community_products', 'id', product, { created_at: Date.now() });
   changed();
 }
 
 export async function setProductStatus(id: string, status: ProductStatus) {
-  await run('update community_products set status = ?, dirty = 1, updated_at = max(?, updated_at + 1) where id = ?', status, Date.now(), id);
+  await edit('community_products', 'id', [id], { status });
   changed();
 }
 
@@ -78,16 +71,25 @@ export async function remember(food: Food) {
   );
 }
 
-export async function getFood(key: string): Promise<Food | null> {
-  if (key.startsWith('own:')) {
-    const product = await getProduct(key.slice(4));
-    return product && productFood(product);
-  }
-  const row =
-    (await first<{ food: string }>('select food from foods where food_key = ?', key)) ??
-    (await first<{ food: string }>('select food from favorites where food_key = ?', key));
-  return row && JSON.parse(row.food);
+/** Lipsesc din rezultat alimentele necunoscute și produsele șterse din baza proprie. */
+async function getFoods(keys: string[]): Promise<Map<string, Food>> {
+  const own = keys.filter((k) => k.startsWith('own:')).map((k) => k.slice(4));
+  const products = own.length
+    ? await all<Product>('select * from community_products where deleted = 0 and id in (select value from json_each(?))', JSON.stringify(own))
+    : [];
+  // Varianta din `foods` e cea mai nouă, deci vine a doua și o înlocuiește pe cea din favorite.
+  const rows = keys.length > own.length
+    ? await all<{ food_key: string; food: string }>(
+        `with wanted as (select value from json_each(?))
+         select food_key, food, 1 as turn from favorites where food_key in wanted
+         union all select food_key, food, 2 from foods where food_key in wanted order by turn`, JSON.stringify(keys))
+    : [];
+  return new Map([
+    ...products.map((p) => [`own:${p.id}`, productFood(p)] as const),
+    ...rows.filter((r) => !r.food_key.startsWith('own:')).map((r) => [r.food_key, JSON.parse(r.food) as Food] as const),
+  ]);
 }
+export const getFood = async (key: string): Promise<Food | null> => (await getFoods([key])).get(key) ?? null;
 
 export async function cachedByBarcode(code: string): Promise<Food | null> {
   const row = await first<{ food: string }>('select food from foods where barcode = ? order by seen_at desc', code);
@@ -110,19 +112,15 @@ export async function searchLocal(query: string): Promise<Food[]> {
 // ───────────── Favorite ─────────────
 
 export const listFavorites = async () => {
-  const rows = await all<{ food_key: string; food: string }>('select food_key, food from favorites where deleted = 0 order by updated_at desc');
-  const foods = await Promise.all(rows.map((r) => getFood(r.food_key)));
-  return foods.filter((f): f is Food => f !== null);
+  const rows = await all<{ food_key: string }>('select food_key from favorites where deleted = 0 order by updated_at desc');
+  const foods = await getFoods(rows.map((r) => r.food_key));
+  return rows.map((r) => foods.get(r.food_key)).filter((f) => f !== undefined);
 };
 export const isFavorite = async (key: string) =>
   (await first('select 1 from favorites where food_key = ? and deleted = 0', key)) !== null;
 
 export async function setFavorite(food: Food, on: boolean) {
-  await run(
-    `insert into favorites (food_key, food, deleted, updated_at) values (?, ?, ?, ?)
-     on conflict (food_key) do update set food = excluded.food, deleted = excluded.deleted, dirty = 1, updated_at = max(excluded.updated_at, updated_at + 1)`,
-    food.key, JSON.stringify(food), on ? 0 : 1, Date.now(),
-  );
+  await upsert('favorites', 'food_key', { food_key: food.key, food: JSON.stringify(food), deleted: on ? 0 : 1 });
   changed();
 }
 
@@ -133,17 +131,17 @@ export type Suggestion = { food: Food; qty: number };
 type JournalFood = Per100 & { food_key: string; name: string; brand: string | null; unit: Unit; qty: number };
 
 async function toSuggestions(rows: JournalFood[]): Promise<Suggestion[]> {
-  const list = await Promise.all(
-    rows.map(async (r): Promise<Suggestion | null> => {
-      const food = await getFood(r.food_key);
-      if (food && food.kcal !== null) return { food, qty: r.qty };
+  const foods = await getFoods(rows.map((r) => r.food_key));
+  return rows
+    .map(({ food_key, name, brand, unit, qty, kcal, protein, carbs, fat }): Suggestion | null => {
+      const food = foods.get(food_key);
+      if (food && food.kcal !== null) return { food, qty };
       // Un produs șters din baza proprie nu se mai propune.
-      if (r.food_key.startsWith('own:')) return null;
-      const { qty, food_key, ...rest } = r;
-      return { food: { ...rest, key: food_key, barcode: food_key.startsWith('off:') ? food_key.slice(4) : null, serving_g: null, serving_label: null }, qty };
-    }),
-  );
-  return list.filter((s) => s !== null);
+      if (food_key.startsWith('own:')) return null;
+      const barcode = food_key.startsWith('off:') ? food_key.slice(4) : null;
+      return { food: { key: food_key, barcode, name, brand, unit, kcal, protein, carbs, fat, serving_g: null, serving_label: null }, qty };
+    })
+    .filter((s) => s !== null);
 }
 
 // SQLite ia celelalte coloane din rândul cu max(created_at), adică ultima adăugare.

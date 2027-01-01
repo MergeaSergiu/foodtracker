@@ -1,33 +1,33 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useLive } from '@/db/db';
 import { listProducts, type Product, setProductDeleted, setProductStatus } from '@/db/foods';
-import { MONTHS } from '@/lib/dates';
+import { dayMonth } from '@/lib/dates';
 import { dec, plain } from '@/lib/format';
 import { energyFits, kcalFromMacros } from '@/lib/nutrition';
 import { supabase } from '@/lib/supabase';
 import { Button, Chip, Header, LinkButton, Screen, Search, T } from '@/ui/kit';
 import { LabelPhoto } from '@/ui/label-photo';
 import { C } from '@/ui/theme';
-import { showToast } from '@/ui/toast';
+import { showToast, showUndo } from '@/ui/toast';
 
 type Filter = 'toate' | Product['status'];
 
 async function lastImport(): Promise<string | null> {
   const { data } = await supabase.from('import_runs').select('finished_at').eq('status', 'ok').order('id', { ascending: false }).limit(1).maybeSingle();
-  if (!data) return null;
-  const date = new Date(data.finished_at);
-  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+  return data && dayMonth(new Date(data.finished_at));
 }
 
 export default function ProductsScreen() {
   const products = useLive('products', listProducts);
-  const imported = useLive('last-import', lastImport);
+  const [imported, setImported] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('toate');
   const [asking, setAsking] = useState<string | null>(null);
+
+  useEffect(() => void lastImport().then(setImported), []);
 
   const all = products ?? [];
   const text = plain(query.trim());
@@ -37,11 +37,8 @@ export default function ProductsScreen() {
   const remove = async (p: Product) => {
     setAsking(null);
     await setProductDeleted(p.id, true);
-    showToast(`${p.name} a fost șters`, {
-      label: 'Anulează',
-      onPress: async () => {
-        if (!(await setProductDeleted(p.id, false))) showToast('Alt produs folosește acum același cod de bare.');
-      },
+    showUndo(`${p.name} a fost șters`, async () => {
+      if (!(await setProductDeleted(p.id, false))) showToast('Alt produs folosește acum același cod de bare.');
     });
   };
 
@@ -66,7 +63,7 @@ export default function ProductsScreen() {
           <View key={p.id} style={s.card}>
             <Pressable accessibilityRole="button" accessibilityHint="Editează" onPress={() => router.push({ pathname: '/produs', params: { id: p.id } })} style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <T size={14} w={500}>{p.name}</T>
+                <T w={500}>{p.name}</T>
                 <T size={12} color={C.ink}>{[p.brand, p.barcode ?? 'fără cod de bare'].filter(Boolean).join(', ')}</T>
                 <T size={12}>{dec(p.kcal)} kcal la 100 {p.unit}</T>
               </View>

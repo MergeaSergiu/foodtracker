@@ -6,7 +6,7 @@ import { useLive } from '@/db/db';
 import { listWeights, topFoods } from '@/db/diary';
 import { useToday } from '@/hooks/use-today';
 import { count, dec, int } from '@/lib/format';
-import { Row, Screen, Segmented, T } from '@/ui/kit';
+import { Bar, H1, Row, Screen, Segmented, T } from '@/ui/kit';
 import { C } from '@/ui/theme';
 
 export default function ProgressScreen() {
@@ -22,7 +22,7 @@ export default function ProgressScreen() {
     <Screen
       top={
         <>
-          <T size={20} w={600} accessibilityRole="header">Ce mănânci cel mai des</T>
+          <H1>Ce mănânci cel mai des</H1>
           <T>Ultimele 30 de zile</T>
         </>
       }>
@@ -31,13 +31,11 @@ export default function ProgressScreen() {
       {rows?.map((r) => (
         <View key={r.food_key} style={{ gap: 8, paddingVertical: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-            <T size={14} w={500} style={{ flex: 1 }} numberOfLines={1}>{r.name}</T>
+            <T w={500} style={{ flex: 1 }} numberOfLines={1}>{r.name}</T>
             <T size={12} color={C.ink}>{by === 'times' ? `${int(r.kcal)} kcal` : times(r.times)}</T>
-            <T size={14} w={600} style={{ minWidth: 84, textAlign: 'right' }}>{by === 'times' ? times(r.times) : `${int(r.kcal)} kcal`}</T>
+            <T w={600} style={{ minWidth: 84, textAlign: 'right' }}>{by === 'times' ? times(r.times) : `${int(r.kcal)} kcal`}</T>
           </View>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: C.pale }}>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: C.blue, width: `${(r[by] / max) * 100}%` }} />
-          </View>
+          <Bar value={r[by] / max} color={C.blue} />
         </View>
       ))}
       <View style={{ marginTop: 'auto' }}>

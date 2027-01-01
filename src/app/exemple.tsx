@@ -27,7 +27,7 @@ export default function ExamplesScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 12, backgroundColor: C.white, padding: 16 }}>
             <Plate size={46} slices={LOGO} limit={2100} alt="Food Tracker" />
             <View style={{ flex: 1 }}>
-              <T size={14} w={500}>{title}</T>
+              <T w={500}>{title}</T>
               <T size={12} color={C.ink}>{body}</T>
             </View>
           </View>

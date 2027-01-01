@@ -12,5 +12,8 @@ export const FONT: Record<Weight, string> = {
   600: 'Rubik_600SemiBold',
 };
 
+/** Foaia albă cu colțuri rotunjite de pe toate ecranele. */
+export const SHEET = { backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20 };
+
 /** Culorile unei zile după calorii: în limită, puțin peste, mult peste. */
 export const DAY_PAINT = { ok: [C.green, C.navy], warn: [C.orange, C.navy], bad: [C.red, C.white] };

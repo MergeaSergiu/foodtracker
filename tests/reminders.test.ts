@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { changed, setMeta } from '@/db/db';
+import { addEntry } from '@/db/diary';
+import { followReminders } from '@/hooks/use-reminders';
 import { type DayState, DEFAULT_REMINDERS, planReminders, type ReminderId, type ReminderSettings } from '@/lib/reminders';
+
+import { openApp } from './fakes/native';
+import * as phone from './fakes/notifications';
+import { food, freshPhone, TODAY } from './support';
 
 const on = (...ids: ReminderId[]): ReminderSettings =>
   Object.fromEntries(Object.entries(DEFAULT_REMINDERS).map(([id, r]) => [id, { ...r, on: ids.includes(id as ReminderId) }])) as ReminderSettings;
@@ -38,5 +45,47 @@ describe('notificări', () => {
     const plan = planReminders(on('rezumat'), new Map(), new Date(2026, 9, 23, 12, 0));
     expect(new Set(plan.map((p) => p.at.getHours()))).toEqual(new Set([21]));
     expect(plan).toHaveLength(7);
+  });
+});
+
+describe('programarea pe telefon', () => {
+  freshPhone();
+  const settle = () => vi.advanceTimersByTimeAsync(700);
+  const turnOn = (...ids: ReminderId[]) => setMeta('reminders', on(...ids));
+
+  it('programează ce e pornit și nu reprogramează când planul e același', async () => {
+    await turnOn('cina');
+    const stop = followReminders(true);
+    await settle();
+    expect(phone.scheduled).toHaveLength(7);
+    const before = phone.stats.cancelled;
+    await addEntry(TODAY, 'pranz', food('off:1'), 100);
+    openApp();
+    await settle();
+    expect(phone.stats.cancelled).toBe(before);
+    await addEntry(TODAY, 'cina', food('off:1'), 100);
+    await settle();
+    expect(phone.stats.cancelled).toBe(before + 1);
+    expect(phone.scheduled).toHaveLength(6);
+    stop();
+  });
+  it('le anulează când sunt oprite și când ieși din cont', async () => {
+    await turnOn('rezumat');
+    let stop = followReminders(true);
+    await settle();
+    expect(phone.scheduled).toHaveLength(7);
+    await turnOn();
+    changed();
+    await settle();
+    expect(phone.scheduled).toHaveLength(0);
+    await turnOn('rezumat');
+    changed();
+    await settle();
+    expect(phone.scheduled).toHaveLength(7);
+    stop();
+    stop = followReminders(false);
+    await settle();
+    expect(phone.scheduled).toHaveLength(0);
+    stop();
   });
 });

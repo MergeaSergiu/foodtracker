@@ -10,4 +10,24 @@ Aplicație personală Expo (React Native, TypeScript) cu Supabase. Interfața ș
 - Orice tabel nou are nevoie de RLS și de `grant` explicit.
 - Folderele `android/` și `ios/` se generează; setările native se fac în `app.json`.
 - Expo se schimbă de la o versiune la alta: verifică documentația pentru versiunea din `package.json`.
+- Fiecare regulă stă într-un singur loc: SQL-ul pentru rânduri sincronizate în `edit` și `upsert` (`src/db/db.ts`), datele unei zile în `loadDay`, „Anulează” în `showUndo`, lucrările din fundal în `followData`. Refolosește-le înainte să scrii altele.
 - Înainte de predare: `npm run typecheck`, `npm run lint`, `npm test`.
+
+## Teste
+
+`npm test` rulează totul în câteva secunde, fără telefon și fără internet; `npm test -- diary` rulează un singur fișier. Cere Node 22.13 sau mai nou.
+
+| Fișier | Ce acoperă |
+|---|---|
+| `tests/lib.test.ts` | funcțiile pure: coduri de bare, date, calorii, format, farfurie, rândurile importului |
+| `tests/diary.test.ts` | jurnal, limită, zile complete și mese sărite, calendar, progres, greutate |
+| `tests/foods.test.ts` | baza proprie, favorite, căutare locală, sugestii |
+| `tests/scan.test.ts` | scanarea unui cod, adăugarea rapidă, copierea mesei |
+| `tests/sync.test.ts` | trimiterea și primirea datelor, conflicte, lipsa internetului, ieșirea din cont |
+| `tests/reminders.test.ts` | planul notificărilor și programarea lor |
+| `tests/widget.test.ts` | datele widgetului și actualizarea lui pe Android |
+
+- Codul din `src` rulează cu SQL adevărat, pe SQLite din Node. Doar modulele telefonului și Supabase sunt înlocuite, cu cele din `tests/fakes`.
+- O funcție nouă sau schimbată vine cu testul ei în aceeași modificare. O greșeală reparată primește întâi un test care o arată.
+- Un test se schimbă doar când se schimbă intenționat comportamentul, nu ca să treacă.
+- Ecranele, camera, regulile din Postgres și widgetul de pe iPhone nu sunt acoperite: se verifică în aplicație, iar pe Android într-un build de tip release.

@@ -1,7 +1,7 @@
-import { energy, firstBrand, grams, num, normalizeBarcode, unitFromQuantity } from '@/lib/off';
+import { energy, firstBrand, grams, isComplete, normalizeBarcode, serving, unitFromQuantity } from '@/lib/off';
 import { supabase } from '@/lib/supabase';
 
-import { cachedByBarcode, type Food, productByBarcode, productFood, remember } from './foods';
+import { cachedByBarcode, type Food, productByBarcode, productFood } from './foods';
 
 type Row = Omit<Food, 'key'> & { source: string; id: string };
 
@@ -12,8 +12,6 @@ export async function searchCatalog(query: string, signal: AbortSignal): Promise
   if (error) throw error;
   return (data as Row[]).map(toFood);
 }
-
-const isComplete = (f: Food | null) => f !== null && f.kcal !== null && f.protein !== null && f.carbs !== null && f.fat !== null;
 
 async function withTimeout<T>(ms: number, work: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
   const controller = new AbortController();
@@ -60,7 +58,7 @@ async function fromOff(code: string): Promise<Food | null> {
     key: `off:${code}`, barcode: code, name, brand: firstBrand(product.brands), unit: unitFromQuantity(product.quantity),
     kcal: energy(n['energy-kcal_100g'], n['energy-kj_100g'] ?? n['energy_100g']),
     protein: grams(n.proteins_100g), carbs: grams(n.carbohydrates_100g), fat: grams(n.fat_100g),
-    serving_g: num(product.serving_quantity) || null, serving_label: product.serving_size?.trim().slice(0, 60) || null,
+    serving_g: serving(product.serving_quantity), serving_label: product.serving_size?.trim().slice(0, 60) || null,
   };
 }
 
@@ -83,7 +81,7 @@ export async function lookupBarcode(raw: string): Promise<Lookup> {
     offline = true;
     food = await cachedByBarcode(code);
   }
-  if (!isComplete(food)) {
+  if (!food || !isComplete(food)) {
     try {
       const fresh = await fromOff(code);
       if (fresh && (!food || isComplete(fresh))) food = fresh;
@@ -92,7 +90,5 @@ export async function lookupBarcode(raw: string): Promise<Lookup> {
       offline ||= food === null;
     }
   }
-  if (!food) return { found: null, offline };
-  await remember(food);
-  return { found: food };
+  return food ? { found: food } : { found: null, offline };
 }

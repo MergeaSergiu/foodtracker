@@ -1,5 +1,5 @@
 import { addDays, atTime, type Day, toDay } from './dates';
-import { type DayStatus, isMeal, MAIN_MEALS, type Meal, mealOf, missingMeals } from './nutrition';
+import { type DayStatus, MAIN_MEALS, type Meal, mealOf, missingMeals } from './nutrition';
 
 export type ReminderId = 'mic_dejun' | 'pranz' | 'cina' | 'rezumat' | 'ieri';
 export type ReminderSettings = Record<ReminderId, { on: boolean; time: string }>;
@@ -14,7 +14,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 };
 
 export type Planned = { at: Date; title: string; body: string; url: string };
-export type DayState = { meals: Meal[]; status: DayStatus };
+export type DayState = { meals: Meal[]; status?: DayStatus };
 
 /** Reminderele de masă și rezumatul se pregătesc pe o săptămână și se reiau la fiecare deschidere. */
 const DAYS_AHEAD = 7;
@@ -38,8 +38,8 @@ export function planReminders(settings: ReminderSettings, days: Map<Day, DayStat
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const day = addDays(today, i);
     for (const meal of MAIN_MEALS) {
-      const reminder = isMeal(meal) && settings[meal as 'mic_dejun' | 'pranz' | 'cina'];
-      if (reminder && reminder.on && missing(day).includes(meal)) {
+      const reminder = settings[meal];
+      if (reminder.on && missing(day).includes(meal)) {
         add({ at: atTime(day, reminder.time), title: `Nu ai adăugat ${mealOf(meal).missing}`, body: 'Treci acum în jurnal ce ai mâncat?', url: `/adauga?zi=${day}&masa=${meal}` });
       }
     }

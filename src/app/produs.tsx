@@ -8,7 +8,7 @@ import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLive } from '@/db/db';
 import { getFood, getProduct, type Product, productByBarcode, saveProduct } from '@/db/foods';
 import { dec, int, parseNumber } from '@/lib/format';
-import { energyFits, isMeal, kcalFromMacros, type Unit } from '@/lib/nutrition';
+import { energyFits, isMeal, kcalFromMacros, MACROS, type Unit } from '@/lib/nutrition';
 import { isValidBarcode, normalizeBarcode } from '@/lib/off';
 import { Button, Field, goBack, H2, Header, LinkButton, Note, Screen, Segmented, T } from '@/ui/kit';
 import { Icon } from '@/ui/icon';
@@ -59,6 +59,10 @@ function ProductForm({ own, draft: initial, incomplete, params }: { own: Product
   const set = (part: Partial<Draft>) => {
     setDraft((old) => ({ ...old, ...part }));
     setError('');
+  };
+  const addPhoto = async () => {
+    const photo = await takePhoto();
+    if (photo) set({ photo });
   };
   const kcal = parseNumber(d.kcal);
   const protein = parseNumber(d.protein);
@@ -113,26 +117,24 @@ function ProductForm({ own, draft: initial, incomplete, params }: { own: Product
       <Segmented value={d.unit} onChange={(unit) => set({ unit })} options={[{ value: 'g', label: 'La 100 g' }, { value: 'ml', label: 'La 100 ml' }]} />
       <View style={s.grid}>
         <Field style={s.half} label="Energie" unit="kcal" keyboardType="decimal-pad" value={d.kcal} onChangeText={(v) => set({ kcal: v })} />
-        <Field style={s.half} label="Proteine" unit="g" keyboardType="decimal-pad" value={d.protein} onChangeText={(v) => set({ protein: v })} />
-        <Field style={s.half} label="Carbohidrați" unit="g" keyboardType="decimal-pad" value={d.carbs} onChangeText={(v) => set({ carbs: v })} />
-        <Field style={s.half} label="Grăsimi" unit="g" keyboardType="decimal-pad" value={d.fat} onChangeText={(v) => set({ fat: v })} />
+        {MACROS.map((m) => <Field key={m.id} style={s.half} label={m.name} unit="g" keyboardType="decimal-pad" value={d[m.id]} onChangeText={(v) => set({ [m.id]: v })} />)}
       </View>
       {values && (
         <View accessibilityLiveRegion="polite">
-          <T size={14} w={500} color={fits ? C.blue : C.redInk}>{fits ? 'Valorile se potrivesc' : 'Verifică cifrele de pe etichetă'}</T>
+          <T w={500} color={fits ? C.blue : C.redInk}>{fits ? 'Valorile se potrivesc' : 'Verifică cifrele de pe etichetă'}</T>
           <T size={12} color={C.ink}>Din macronutrienți rezultă {int(kcalFromMacros(values))} kcal.{fits ? '' : ' La alcool și la fibre multe, diferența e normală.'}</T>
         </View>
       )}
       {d.photo ? (
         <View style={s.photo}>
           <Image source={{ uri: d.photo }} style={{ width: 84, height: 84, borderRadius: 12 }} accessibilityLabel="Fotografia etichetei" />
-          <LinkButton label="Fă alta" onPress={async () => { const photo = await takePhoto(); if (photo) set({ photo }); }} />
+          <LinkButton label="Fă alta" onPress={addPhoto} />
           <LinkButton label="Renunță la ea" color={C.redInk} onPress={() => set({ photo: null })} />
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={async () => { const photo = await takePhoto(); if (photo) set({ photo }); }} style={s.camera}>
+        <Pressable accessibilityRole="button" onPress={addPhoto} style={s.camera}>
           <Icon name="camera" color={C.navy} size={20} />
-          <T size={14} w={500}>{own?.photo_path ? 'Înlocuiește fotografia etichetei' : 'Fotografiază eticheta'}</T>
+          <T w={500}>{own?.photo_path ? 'Înlocuiește fotografia etichetei' : 'Fotografiază eticheta'}</T>
         </Pressable>
       )}
       {!own && <T size={12} color={C.ink} style={{ lineHeight: 20 }}>Se salvează în baza ta de produse, marcat „de verificat”. Fotografia e opțională și îți rămâne ca dovadă.</T>}

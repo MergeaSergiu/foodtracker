@@ -8,10 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { lookupBarcode } from '@/db/catalog';
 import { openFood } from '@/hooks/use-add-food';
 import { isDay, today } from '@/lib/dates';
-import { isMeal, type Meal, mealForHour, MEALS } from '@/lib/nutrition';
+import { isMeal, type Meal, mealForHour } from '@/lib/nutrition';
 import { isValidBarcode, normalizeBarcode } from '@/lib/off';
 import { Button, Chip, Field, H2, Header, LinkButton, T } from '@/ui/kit';
-import { C } from '@/ui/theme';
+import { MealChips } from '@/ui/meal-chips';
+import { C, SHEET } from '@/ui/theme';
 
 export default function ScanScreen() {
   const params = useLocalSearchParams<{ zi?: string; masa?: string }>();
@@ -70,7 +71,7 @@ export default function ScanScreen() {
         <View style={s.stage}>
           {permission && !permission.granted ? (
             <View style={{ gap: 16 }}>
-              <T size={14} w={500} color={C.white} style={{ textAlign: 'center' }}>Camera citește codul de bare de pe ambalaj</T>
+              <T w={500} color={C.white} style={{ textAlign: 'center' }}>Camera citește codul de bare de pe ambalaj</T>
               <Button kind="white" label={permission.canAskAgain ? 'Permite camera' : 'Deschide setările'} onPress={() => (permission.canAskAgain ? request() : Linking.openSettings())} />
             </View>
           ) : (
@@ -93,9 +94,7 @@ export default function ScanScreen() {
           </View>
         )}
         <H2>Adaugă la</H2>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {MEALS.map((m) => <Chip key={m.id} label={m.name} on={m.id === meal} onPress={() => setMeal(m.id)} style={{ flexGrow: 1, flexBasis: '45%' }} />)}
-        </View>
+        <MealChips value={meal} onChange={setMeal} />
         {typing ? (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Field style={{ flex: 1 }} label="Cod de bare" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={14} autoFocus error={code.length >= 13 && !isValidBarcode(code)} onSubmitEditing={() => lookup(code)} />
@@ -116,5 +115,5 @@ const s = StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 16 },
   frame: { width: '86%', maxWidth: 320, aspectRatio: 1.7, borderRadius: 12, borderWidth: 5, borderColor: C.yellow, alignItems: 'center', justifyContent: 'center' },
   hint: { backgroundColor: 'rgba(20,35,63,0.75)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, textAlign: 'center' },
-  sheet: { backgroundColor: C.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 20, gap: 12 },
+  sheet: { ...SHEET, paddingTop: 20, gap: 12 },
 });
