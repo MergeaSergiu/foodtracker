@@ -31,6 +31,7 @@ Aplicație personală Expo (React Native, TypeScript) cu Supabase. Interfața ș
 | `tests/widget.test.ts` | datele widgetului și actualizarea lui pe Android |
 
 - Codul din `src` rulează cu SQL adevărat, pe SQLite din Node. Doar modulele telefonului și Supabase sunt înlocuite, cu cele din `tests/fakes`.
-- O funcție nouă sau schimbată vine cu testul ei în aceeași modificare. O greșeală reparată primește întâi un test care o arată.
+- Testele se actualizează odată cu aplicația, în aceeași modificare: o funcție adăugată primește teste, uneia schimbate i se actualizează testele, iar cu una scoasă se șterg și testele ei. O greșeală reparată primește întâi un test care o arată.
+- După ce se schimbă testele, actualizează și tabelul de mai sus, și `docs/tests.md`, unde e descris tot ce se testează.
 - Un test se schimbă doar când se schimbă intenționat comportamentul, nu ca să treacă.
 - Ecranele, camera, regulile din Postgres și widgetul de pe iPhone nu sunt acoperite: se verifică în aplicație, iar pe Android într-un build de tip release.

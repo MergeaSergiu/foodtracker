@@ -33,11 +33,11 @@ Tests need Node 22.13 or newer, and run in a few seconds without a phone or the 
 
 ### Tests
 
-The code in `src` runs against real SQL, on Node's SQLite. Only the phone's modules and Supabase are replaced, by the fakes in `tests/fakes`; `tests/support.ts` has the shared helpers. The "Teste" section of `AGENTS.md` lists what each file covers.
+The code in `src` runs against real SQL, on Node's SQLite. Only the phone's modules and Supabase are replaced, by the fakes in `tests/fakes`; `tests/support.ts` has the shared helpers. The "Teste" section of `AGENTS.md` lists what each file covers, and `docs/tests.md` describes every area in detail.
 
-- Every feature change adds or updates its tests in the same change. A bug fix starts with a test that shows the bug.
+- Tests change together with the app, in the same change: add tests for an added feature, update them for a changed one, and delete them for a removed one. A bug fix starts with a test that shows the bug.
 - Change an existing test only when the behavior changes on purpose, never just to make it pass.
-- When a test file is added, or starts covering something new, update the table in `AGENTS.md`.
+- When a test file is added, or starts covering something new, update the table in `AGENTS.md` and `docs/tests.md`.
 - Not covered: screens, the camera, the Postgres rules and the iPhone widget. Try those in the app, on Android in a release build.
 
 ## Agents
@@ -91,7 +91,7 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 | `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
 | `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products, `db-connection.ts` sets up the verified connection |
 | `tests` | Vitest tests, `support.ts` and the fakes in `fakes/` |
-| `docs` | `security-audit-log.md`, the findings of every security audit. Local only, not in Git |
+| `docs` | `tests.md`, what the tests check and how to keep them current. `security-audit-log.md`, the findings of every security audit, is local only and not in Git |
 | `.claude` | The agents and the security skill |
 | `.github/workflows` | `teste.yml` on push and PR; `saptamanal.yml` for the weekly import and backup |
 
