@@ -3,7 +3,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { all } from '@/db/db';
 import type { Food, ProductInput } from '@/db/foods';
 
-import { visited } from './fakes/native';
+import { files, visited } from './fakes/native';
 import { raw, stats } from './fakes/sqlite';
 import { resetServer } from './fakes/supabase';
 
@@ -18,6 +18,7 @@ export function freshPhone() {
     for (const { name } of raw.prepare("select name from sqlite_master where type = 'table'").all()) raw.exec(`delete from ${name}`);
     resetServer();
     visited.length = 0;
+    files.clear();
     stats.calls = 0;
   });
   afterEach(() => void vi.useRealTimers());

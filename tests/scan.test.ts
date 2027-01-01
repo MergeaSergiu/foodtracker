@@ -66,6 +66,11 @@ describe('adăugarea rapidă', () => {
     await quickAdd(food('off:3', { serving_g: 40 }), TODAY, 'pranz');
     expect((await listDay(TODAY)).map((e) => e.qty).toSorted((a, b) => a - b)).toEqual([40, 65, 100]);
   });
+  it('sare peste o porție imposibilă păstrată pe telefon', async () => {
+    await quickAdd(food('off:1', { serving_g: -30 }), TODAY, 'pranz');
+    await quickAdd(food('off:2', { serving_g: 1e9 }), TODAY, 'pranz');
+    expect((await listDay(TODAY)).map((e) => e.qty)).toEqual([100, 100]);
+  });
   it('se poate anula', async () => {
     await quickAdd(food('off:1', { name: 'Măr' }), TODAY, 'pranz');
     const [text, undo] = vi.mocked(showUndo).mock.lastCall!;

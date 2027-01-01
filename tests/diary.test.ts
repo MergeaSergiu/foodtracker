@@ -6,6 +6,7 @@ import {
 } from '@/db/diary';
 import type { Meal } from '@/lib/nutrition';
 
+import { raw } from './fakes/sqlite';
 import { food, freshPhone, markSent, row, TODAY, YESTERDAY } from './support';
 
 freshPhone();
@@ -19,6 +20,21 @@ describe('alimentele din jurnal', () => {
   it('refuză un produs fără calorii', async () => {
     await expect(addEntry(TODAY, 'pranz', food('off:1', { kcal: null }), 100)).rejects.toThrow();
     expect(await listDay(TODAY)).toEqual([]);
+  });
+  it('refuză o cantitate imposibilă, la adăugare și la editare', async () => {
+    const id = await addEntry(TODAY, 'pranz', food('off:1'), 5000);
+    for (const qty of [0, -30, 5001, 1e9, NaN, Infinity]) {
+      await expect(addEntry(TODAY, 'pranz', food('off:1'), qty)).rejects.toThrow();
+      await expect(updateEntry(id, 'pranz', qty)).rejects.toThrow();
+    }
+    expect((await listDay(TODAY)).map((e) => e.qty)).toEqual([5000]);
+  });
+  it('la copierea unei mese, sare peste o cantitate imposibilă rămasă dintr-o versiune veche', async () => {
+    const bad = await addEntry(YESTERDAY, 'cina', food('off:1'), 10);
+    await addEntry(YESTERDAY, 'cina', food('off:2'), 20);
+    raw.exec(`update diary_entries set qty = 1e9 where id = '${bad}'`);
+    await copyMeal(YESTERDAY, 'cina', TODAY);
+    expect((await listDay(TODAY)).map((e) => e.qty)).toEqual([20]);
   });
   it('schimbă cantitatea și masa', async () => {
     const id = await addEntry(TODAY, 'pranz', food('off:1'), 100);

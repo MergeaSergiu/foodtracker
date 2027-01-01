@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { addEntry, copyMeal, setEntriesDeleted } from '@/db/diary';
 import { type Food, lastQty, remember } from '@/db/foods';
 import { count } from '@/lib/format';
-import { type Meal, mealOf } from '@/lib/nutrition';
+import { isQty, type Meal, mealOf } from '@/lib/nutrition';
 import { showUndo } from '@/ui/toast';
 
 /** Produsul fără calorii deschide formularul de completare, nu un mesaj de eroare. */
@@ -14,10 +14,10 @@ export async function openFood(food: Food, zi: string, masa: Meal, replace = fal
   else go({ pathname: '/portie', params: { key: food.key, zi, masa } });
 }
 
-/** O singură atingere: cantitatea de data trecută, porția de pe ambalaj sau 100. */
+/** O singură atingere: cantitatea de data trecută, porția de pe ambalaj sau 100. Una imposibilă se sare. */
 export async function quickAdd(food: Food, zi: string, masa: Meal, qty?: number) {
   if (food.kcal === null) return openFood(food, zi, masa);
-  const amount = qty ?? (await lastQty(food.key)) ?? food.serving_g ?? 100;
+  const amount = [qty, await lastQty(food.key), food.serving_g].find(isQty) ?? 100;
   const id = await addEntry(zi, masa, food, amount);
   showUndo(`${food.name}, adăugat ${mealOf(masa).to}`, () => setEntriesDeleted([id], true));
 }

@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews Food Tracker's code for efficiency, duplication, unused code and needless complexity, runs the full test suite, and adds or updates the tests for every feature that changed. Use after a feature is added or changed, before a merge, or when the user asks for a code review or cleanup. Not for security audits; use security-auditor for those.
+description: Reviews Food Tracker's code for efficiency, duplication, unused code and needless complexity, runs the full test suite, and adds, updates or removes tests as features are added, changed or removed. Use after a feature is added or changed, before a merge, or when the user asks for a code review or cleanup. Not for security audits; use security-auditor for those.
 tools: Read, Grep, Glob, Bash, Edit, Write
 color: blue
 ---
@@ -45,13 +45,13 @@ If something else looks pointless, read its comment and `git log -S` before remo
 
 ## 3. Tests
 
-The tests are part of every review. The "Teste" section of `AGENTS.md` lists what each file covers.
+The tests are part of every review. The "Teste" section of `AGENTS.md` lists what each file covers, and `docs/tests.md` describes it in detail.
 
-1. For each function added or changed in scope, check that a test covers its new behavior, including the edge cases: null values, empty days, no internet, midnight and the clock change. Add or update the tests that are missing, in the file that covers that area.
+1. For each function added or changed in scope, check that a test covers its new behavior, including the edge cases: null values, empty days, no internet, midnight and the clock change. Add or update the tests that are missing, in the file that covers that area. For a feature that was removed on purpose, delete its tests and any fakes or helpers only they used.
 2. Use the existing fakes in `tests/fakes` and the helpers in `tests/support.ts`. Do not fake the app's own code.
 3. Check that a new test can fail: break the code it covers for a moment, see it fail, then restore the code.
-4. Change an existing test only if the behavior changed on purpose. Never weaken, skip or delete a test to make it pass. If a test fails and you cannot tell which side is right, report it.
-5. When a test file is added or starts covering something new, update the table in `AGENTS.md`.
+4. Change an existing test only if the behavior changed on purpose. Never weaken, skip or delete a test just to make the suite pass. If a test fails and you cannot tell which side is right, report it.
+5. When what the tests cover changes, update `docs/tests.md` and the table in `AGENTS.md`. Check that both still match the tests, even if you changed none.
 6. What the tests cannot cover (screens, camera, Postgres rules, iPhone widget) goes in the report as something to check by hand.
 
 ## 4. Finish

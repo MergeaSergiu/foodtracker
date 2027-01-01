@@ -1,7 +1,7 @@
 /**
  * Importul săptămânal Open Food Facts.
  *
- *   SUPABASE_DB_URL=postgresql://... npm run import:off
+ *   SUPABASE_DB_URL=postgresql://... SUPABASE_DB_CA="$(cat certificat.crt)" npm run import:off
  *
  * Citește exportul complet (≈1,6 GB comprimat) direct din rețea, păstrează produsele utile și
  * înlocuiește catalogul într-o singură tranzacție. Dacă ceva eșuează, rămâne catalogul vechi.
@@ -14,6 +14,7 @@ import pg from 'pg';
 import { from as copyFrom } from 'pg-copy-streams';
 
 import { isComplete } from '../src/lib/off';
+import { connection } from './db-connection';
 import { COLUMNS, offRow, REQUIRED_COLUMNS, toCopyLine } from './off-row';
 
 const SOURCE =
@@ -70,11 +71,9 @@ async function* toCopy(chunks: AsyncIterable<Buffer>) {
 async function main() {
   const url = process.env.SUPABASE_DB_URL;
   if (!url) throw new Error('Lipsește SUPABASE_DB_URL');
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  // Conexiunea e mereu criptată. Cu certificatul din Supabase (Database > SSL) în SUPABASE_DB_CA se verifică și serverul.
-  const ca = process.env.SUPABASE_DB_CA;
+  const config = connection(url, process.env.SUPABASE_DB_CA);
   const connect = async () => {
-    const client = new pg.Client({ connectionString: url, ssl: local ? undefined : { ca, rejectUnauthorized: !!ca } });
+    const client = new pg.Client(config);
     await client.connect();
     return client;
   };

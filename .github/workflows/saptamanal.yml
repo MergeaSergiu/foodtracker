@@ -25,18 +25,29 @@ jobs:
         if: steps.privat.outputs.da == 'true'
         env:
           PGURL: ${{ secrets.SUPABASE_DB_URL }}
+          CA: ${{ secrets.SUPABASE_DB_CA }}
+          PAROLA: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          set -o pipefail
-          docker run --rm -e PGURL postgres:17 sh -c 'pg_dump "$PGURL" --data-only --no-owner --no-privileges \
-            -t public.community_products -t public.goals -t public.diary_entries \
-            -t public.day_status -t public.weights -t public.favorites' | gzip > jurnal.sql.gz
+          set -euo pipefail
+          case "$CA" in *'BEGIN CERTIFICATE'*) ;; *) echo '::error::Lipsește secretul SUPABASE_DB_CA. Pașii sunt în README.'; exit 1 ;; esac
+          [ "${#PAROLA}" -ge 20 ] || { echo '::error::Secretul BACKUP_PASSPHRASE lipsește sau are sub 20 de caractere. Pașii sunt în README.'; exit 1; }
+          # verify-full: conexiunea e criptată, iar serverul trebuie să aibă certificatul Supabase. Ultimul sslmode din adresă câștigă.
+          docker run --rm -e PGURL -e CA postgres:17 sh -c '
+            printf "%s\n" "$CA" > /tmp/ca.crt
+            case "$PGURL" in *\?*) sep="&" ;; *) sep="?" ;; esac
+            pg_dump "$PGURL${sep}sslmode=verify-full&sslrootcert=/tmp/ca.crt" --data-only --no-owner --no-privileges \
+              -t public.community_products -t public.goals -t public.diary_entries \
+              -t public.day_status -t public.weights -t public.favorites' | gzip > jurnal.sql.gz
           test "$(gzip -dc jurnal.sql.gz | grep -c '^COPY public\.')" = 6
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 -o jurnal.sql.gz.gpg jurnal.sql.gz 3<<< "$PAROLA"
+          # O copie care nu se poate deschide nu ajută la nimic.
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt jurnal.sql.gz.gpg 3<<< "$PAROLA" | cmp - jurnal.sql.gz
       - uses: actions/upload-artifact@v7
         if: steps.privat.outputs.da == 'true'
         with:
           name: jurnal
-          path: jurnal.sql.gz
-          retention-days: 90
+          path: jurnal.sql.gz.gpg
+          retention-days: 30
           if-no-files-found: error
   import:
     # Importul nu depinde de copie: dacă una eșuează, cealaltă tot rulează.

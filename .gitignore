@@ -45,6 +45,10 @@ supabase/.temp/
 # copii de siguranță și exporturi descărcate
 *.dump
 *.csv.gz
+jurnal.sql*
+
+# certificatul bazei de date, doar local
+*.crt
 
 # rapoartele de securitate rămân doar pe calculator, pentru că repository-ul e public
 /docs/security-audit*
