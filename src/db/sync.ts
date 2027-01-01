@@ -5,7 +5,7 @@ import { emitter } from '@/lib/emitter';
 import { supabase } from '@/lib/supabase';
 
 import { all, first, getMeta, onUserChange, refresh, run, setMeta, transaction } from './db';
-import { removeAllPhotos, uploadPhotos } from './photos';
+import { removeAllPhotos, removeDeletedPhotos, uploadPhotos } from './photos';
 
 type Row = Record<string, unknown>;
 type Table = { name: string; key: string; columns: string[]; json?: string; bool?: string };
@@ -138,6 +138,10 @@ async function once(): Promise<boolean> {
     const rows = await pull(t);
     written += rows;
   })));
+  // Doar cu datele la zi: ce se șterge acum nu mai poate fi adus înapoi.
+  if (!failure) await attempt(async () => {
+    if (await removeDeletedPhotos(userId)) await push(TABLES[0], userId);
+  });
   if (written) refresh();
   if (failure) {
     console.warn('Sincronizarea nu s-a terminat', failure);

@@ -34,7 +34,7 @@ The app's own code runs unchanged, with real SQL, on the SQLite database built i
 | File | Stands in for |
 | --- | --- |
 | `sqlite.ts` | The phone's database. It also counts the queries, for the speed tests |
-| `supabase.ts` | The server: accounts, tables and photo upload. It can go offline or refuse a row |
+| `supabase.ts` | The server: accounts, tables and photos. It can go offline, or refuse a row or a photo deletion |
 | `notifications.ts` | The phone's scheduled notifications |
 | `native.ts` | The phone's files, navigation, and the app returning to the foreground |
 
@@ -78,6 +78,7 @@ The app's own code runs unchanged, with real SQL, on the SQLite database built i
 
 - **Sending:** changes reach the server in the right format and are sent only once. Offline changes wait for the next try, and one refused row does not block the rest.
 - **Label photos:** nothing is left in the camera's cache. A photo is deleted from the phone after upload, never before. Unused ones go after a day, and the photo of a deleted product stays while the deletion can be undone. Signing out deletes all of them.
+- **Photo of a deleted product:** it is also deleted from the server, by itself while the app is open, once the deletion can no longer be undone. It stays if the deletion is undone, if the product was changed later on another device, or if the sync did not finish. Without internet, or if the server refuses, it is tried again later. Photos of products deleted by older versions are cleaned up too.
 - **Receiving:** a new phone gets all the account's data with few queries. The last change wins, wherever it was made, and unsent changes are not overwritten or lost.
 - **Signing out:** the phone is cleared only after everything was sent, unless the user chooses "Ieși oricum" (Sign out anyway).
 

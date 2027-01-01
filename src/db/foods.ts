@@ -2,6 +2,7 @@ import { plain } from '@/lib/format';
 import type { Meal, Per100, Unit } from '@/lib/nutrition';
 
 import { all, changed, edit, first, run, upsert } from './db';
+import { holdPhoto } from './photos';
 
 export type Food = Omit<Per100, 'kcal'> & {
   /** `own:<uuid>`, `off:<cod>` sau `usda:<id>` */
@@ -56,6 +57,7 @@ export async function setProductDeleted(id: string, deleted: boolean): Promise<b
        select 1 from community_products o where o.barcode = community_products.barcode and o.deleted = 0 and o.id <> ?3))`,
     deleted ? 1 : 0, Date.now(), id,
   );
+  if (done) holdPhoto(id, deleted);
   changed();
   return done > 0;
 }

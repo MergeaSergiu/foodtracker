@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getMeta, setMeta } from '@/db/db';
 import { addEntry, getEntry, listDay, loadDay, setLimit, setStatus, updateEntry } from '@/db/diary';
 import { getProduct, listFavorites, saveProduct, setFavorite, setProductDeleted } from '@/db/foods';
 import { keepPhoto } from '@/db/photos';
 import { signOut } from '@/db/session';
-import { sync } from '@/db/sync';
+import { startSync, sync } from '@/db/sync';
 
 import { files } from './fakes/native';
 import { raw, stats } from './fakes/sqlite';
@@ -111,6 +111,127 @@ describe('fotografiile etichetelor', () => {
     files.set('file:///cache/ImagePicker/a.jpg', Date.now());
     expect(await signOut()).toBe(true);
     expect(files.size).toBe(0);
+  });
+});
+
+describe('fotografia unui produs șters', () => {
+  const MINUTE = 60_000;
+  const later = (ms: number) => vi.advanceTimersByTime(ms);
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.UTC(2027, 0, 2, 10) });
+  });
+  /** Un produs cu fotografia deja pe server. */
+  const sent = async () => {
+    await saveProduct(product('a', { photo_local: await keepPhoto('file:///cache/a.jpg') }));
+    await sync();
+    expect([...server.photos]).toEqual(['u1/a.jpg']);
+  };
+
+  it('se șterge și de pe server, după ce nu se mai poate anula', async () => {
+    await sent();
+    await setProductDeleted('a', true);
+    await sync();
+    expect(server.photos.size).toBe(1);
+    later(MINUTE + 1000);
+    expect(await sync()).toBe(true);
+    expect(server.photos.size).toBe(0);
+    expect(server.tables.community_products).toMatchObject([{ id: 'a', deleted: true, photo_path: null }]);
+    expect(row('community_products', 'id', 'a')!.dirty).toBe(0);
+  });
+  it('se șterge singură cât aplicația e deschisă', async () => {
+    await sent();
+    const stop = startSync();
+    await setProductDeleted('a', true);
+    await vi.advanceTimersByTimeAsync(MINUTE + 5000);
+    stop();
+    expect(server.photos.size).toBe(0);
+  });
+  it('rămâne dacă anulezi ștergerea', async () => {
+    await sent();
+    await setProductDeleted('a', true);
+    await sync();
+    await setProductDeleted('a', false);
+    later(5 * MINUTE);
+    await sync();
+    expect(server.photos.size).toBe(1);
+    expect(await getProduct('a')).toMatchObject({ photo_path: 'u1/a.jpg' });
+  });
+  it('rămâne cât mesajul cu „Anulează” așteaptă în fundal, oricât ar fi ceasul', async () => {
+    await sent();
+    await setProductDeleted('a', true);
+    vi.setSystemTime(Date.now() + 10 * MINUTE);
+    await sync();
+    expect(server.photos.size).toBe(1);
+  });
+  it('se șterge la revenirea internetului', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await sent();
+    server.offline = true;
+    await setProductDeleted('a', true);
+    later(5 * MINUTE);
+    expect(await sync()).toBe(false);
+    expect(server.photos.size).toBe(1);
+    server.offline = false;
+    await sync();
+    expect(server.photos.size).toBe(0);
+  });
+  it('rămâne dacă produsul a fost schimbat mai târziu pe alt dispozitiv', async () => {
+    await sent();
+    await setProductDeleted('a', true);
+    later(5 * MINUTE);
+    put('community_products', { ...server.tables.community_products[0], name: 'Readus', deleted: false, updated_at: Date.now() });
+    await sync();
+    expect(server.photos.size).toBe(1);
+    expect(await getProduct('a')).toMatchObject({ name: 'Readus', photo_path: 'u1/a.jpg' });
+  });
+  it('alt dispozitiv nu o șterge cât ștergerea încă se poate anula', async () => {
+    server.photos.add('u1/b.jpg');
+    const { photo_local: _, ...remote } = product('b');
+    put('community_products', { ...remote, photo_path: 'u1/b.jpg', deleted: true, created_at: 1, updated_at: Date.now() - 2000 });
+    await sync();
+    expect(server.photos.size).toBe(1);
+    later(MINUTE + 1000);
+    await sync();
+    expect(server.photos.size).toBe(0);
+  });
+  it('se șterge și când trimiterea ei a reușit fără să aflăm', async () => {
+    const uri = await keepPhoto('file:///cache/a.jpg');
+    await saveProduct(product('a', { photo_local: uri }));
+    server.photos.add('u1/a.jpg');
+    await setProductDeleted('a', true);
+    later(MINUTE + 1000);
+    await sync();
+    expect(server.photos.size).toBe(0);
+    expect(files.size).toBe(0);
+  });
+  it('se șterge și cea a unui produs șters de o versiune mai veche', async () => {
+    server.photos.add('u1/vechi.jpg').add('u1/alta.jpg');
+    const { photo_local: _, ...remote } = product('vechi');
+    put('community_products', { ...remote, photo_path: 'u1/vechi.jpg', deleted: true, created_at: 1, updated_at: Date.UTC(2026, 11, 30) });
+    put('community_products', { ...remote, id: 'alta', photo_path: 'u1/alta.jpg', created_at: 1, updated_at: Date.UTC(2026, 11, 30) });
+    await sync();
+    expect([...server.photos]).toEqual(['u1/alta.jpg']);
+  });
+  it('dacă serverul nu o poate șterge, mai încearcă', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await sent();
+    await setProductDeleted('a', true);
+    later(2 * MINUTE);
+    server.keepsPhotos = true;
+    expect(await sync()).toBe(false);
+    expect(row('community_products', 'id', 'a')!.photo_path).toBe('u1/a.jpg');
+    server.keepsPhotos = false;
+    expect(await sync()).toBe(true);
+    expect(server.photos.size).toBe(0);
+  });
+  it('rămâne dacă nu am aflat ce s-a schimbat pe server', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await sent();
+    await setProductDeleted('a', true);
+    later(2 * MINUTE);
+    server.onRead = async () => { throw new Error('500'); };
+    expect(await sync()).toBe(false);
+    expect(server.photos.size).toBe(1);
   });
 });
 

@@ -11,7 +11,7 @@ Aplicație personală Expo (React Native, TypeScript) cu Supabase. Interfața ș
 - Folderele `android/` și `ios/` se generează; setările native se fac în `app.json`.
 - Expo se schimbă de la o versiune la alta: verifică documentația pentru versiunea din `package.json`.
 - Conexiunile la baza de date din afara aplicației verifică mereu certificatul serverului (`scripts/db-connection.ts`, `saptamanal.yml`). Copia de siguranță pleacă din GitHub Actions doar criptată.
-- Fotografiile etichetelor trec prin `src/db/photos.ts`, care le și șterge de pe telefon. O cantitate se verifică cu `isQty`.
+- Fotografiile etichetelor trec prin `src/db/photos.ts`, care le și șterge: de pe telefon după trimitere, de pe server după ștergerea produsului, dar numai când nu se mai poate anula și datele sunt la zi. O cantitate se verifică cu `isQty`.
 - Fiecare regulă stă într-un singur loc: SQL-ul pentru rânduri sincronizate în `edit` și `upsert` (`src/db/db.ts`), datele unei zile în `loadDay`, „Anulează” în `showUndo`, lucrările din fundal în `followData`. Refolosește-le înainte să scrii altele.
 - Înainte de predare: `npm run typecheck`, `npm run lint`, `npm test`.
 

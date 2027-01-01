@@ -114,7 +114,7 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npm run 
   gpg --pinentry-mode loopback -d jurnal.sql.gz.gpg | gzip -dc | psql "$SUPABASE_DB_URL"
   ```
 
-- **Fotografiile etichetelor** se șterg de pe telefon după ce ajung pe server și la ieșirea din cont.
+- **Fotografiile etichetelor** se șterg de pe telefon după ce ajung pe server și la ieșirea din cont. Când ștergi un produs, fotografia lui se șterge și din Supabase, după aproximativ un minut, când ștergerea nu se mai poate anula. Fără internet, se șterge când revine.
 - **Rulările programate** se opresc într-un repository public după 60 de zile fără activitate. Le repornești din Actions.
 - **Notificările** se programează pe telefon. Android le poate întârzia cu câteva minute.
 

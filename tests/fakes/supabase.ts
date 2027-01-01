@@ -12,9 +12,13 @@ export const server = {
   /** Rulează înaintea fiecărui răspuns la citire, ca un test să poată interveni la mijlocul sincronizării. */
   onRead: async (_table: string) => {},
   clock: 0,
+  /** Fotografiile din „etichete”. */
+  photos: new Set<string>(),
+  /** Cu `true`, doar ștergerea fotografiilor eșuează. */
+  keepsPhotos: false,
 };
 export function resetServer() {
-  Object.assign(server, { tables: {}, signedIn: true, offline: false, rejects: () => false, onRead: async () => {}, clock: 0 });
+  Object.assign(server, { tables: {}, signedIn: true, offline: false, rejects: () => false, onRead: async () => {}, clock: 0, photos: new Set(), keepsPhotos: false });
 }
 export function put(table: string, row: Row) {
   const rows = (server.tables[table] ??= []);
@@ -51,13 +55,28 @@ export const supabase = {
     getSession: async () => ({ data: { session: server.signedIn ? { user: { id: 'u1' } } : null } }),
     signOut: async () => { server.signedIn = false; },
   },
-  storage: { from: () => ({ upload: async () => ({ error: server.offline ? OFFLINE.error : null }) }) },
+  storage: {
+    from: () => ({
+      upload: async (path: string) => {
+        if (server.offline) return OFFLINE;
+        server.photos.add(path);
+        return { error: null };
+      },
+      remove: async (paths: string[]) => {
+        if (server.offline || server.keepsPhotos) return OFFLINE;
+        paths.forEach((p) => server.photos.delete(p));
+        return { error: null };
+      },
+    }),
+  },
   from: (table: string) => ({
     select: (columns: string) => select(table, columns),
     upsert: async (rows: Row[]) => {
       if (server.offline) return OFFLINE;
       if (rows.some((r) => server.rejects(table, r))) return { error: { code: '23514', message: 'regulă încălcată' } };
-      rows.forEach((r) => put(table, structuredClone(r)));
+      // Ca `sync_stamp` din Postgres: o versiune mai veche nu o înlocuiește pe cea nouă.
+      const stale = (r: Row) => (server.tables[table] ?? []).some((old) => old[KEYS[table] ?? 'id'] === r[KEYS[table] ?? 'id'] && Number(old.updated_at) > Number(r.updated_at));
+      rows.filter((r) => !stale(r)).forEach((r) => put(table, structuredClone(r)));
       return { error: null };
     },
   }),
