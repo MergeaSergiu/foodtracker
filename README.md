@@ -48,7 +48,14 @@ Din butonul **Connect** al proiectului Supabase, copiază adresa **Session poole
 În GitHub, la **Settings, Secrets and variables, Actions**, adaugă:
 
 - `SUPABASE_DB_URL`: adresa de mai sus, cu parola completată
-- `SUPABASE_DB_CA`, opțional: conținutul certificatului SSL al bazei. Cu el, importul verifică și identitatea serverului, nu doar criptează conexiunea.
+- `SUPABASE_DB_CA`: tot conținutul certificatului SSL al bazei, descărcat din setările bazei de date Supabase (**Database Settings, SSL Configuration**). Cu el se verifică identitatea serverului; fără el, importul și copia de siguranță se opresc.
+- `BACKUP_PASSPHRASE`: o parolă de cel puțin 20 de caractere, cu care se criptează copia de siguranță. Păstreaz-o și într-un manager de parole: GitHub nu ți-o mai arată, iar fără ea copiile nu se pot deschide.
+
+În PowerShell, certificatul se copiază cu `Get-Content prod-ca-2021.crt -Raw | Set-Clipboard`, iar o parolă aleatorie cu:
+
+```powershell
+$b = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b) | Set-Clipboard
+```
 
 Apoi, la **Actions, Import și copie de siguranță**, apasă **Run workflow**. Importul citește tot exportul Open Food Facts și durează câteva minute. Rulează apoi singur, luni dimineața.
 
@@ -99,8 +106,15 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npm run 
 ## Bine de știut
 
 - **Pauza Supabase.** Pe planul gratuit, un proiect nefolosit o săptămână se oprește. Jurnalul merge în continuare pe telefon, dar căutarea și sincronizarea nu, până îl repornești din panou.
-- **Copia de siguranță** conține jurnalul, limita, greutatea, favoritele și produsele proprii, fără fotografii. Se păstrează 90 de zile la rezultatele rulării din GitHub Actions și se face doar dacă repository-ul e privat.
-- **Restaurare**, în același proiect, cu tabelele respective goale: `gzip -dc jurnal.sql.gz | psql "$SUPABASE_DB_URL"`. Într-un proiect nou, rândurile trebuie întâi mutate pe id-ul noului utilizator.
+- **Copia de siguranță** conține jurnalul, limita, greutatea, favoritele și produsele proprii, fără fotografii. E criptată cu `BACKUP_PASSPHRASE`, se păstrează 30 de zile la rezultatele rulării din GitHub Actions și se face doar dacă repository-ul e privat.
+- **Restaurare**, în același proiect, cu tabelele respective goale: descarcă arhiva `jurnal`, dezarhiveaz-o și rulează comanda de mai jos. Pe Windows merge în Git Bash, care are `gpg`; `psql` se instalează cu PostgreSQL. Într-un proiect nou, rândurile trebuie întâi mutate pe id-ul noului utilizator.
+
+  ```bash
+  export PGSSLMODE=verify-full PGSSLROOTCERT=prod-ca-2021.crt
+  gpg --pinentry-mode loopback -d jurnal.sql.gz.gpg | gzip -dc | psql "$SUPABASE_DB_URL"
+  ```
+
+- **Fotografiile etichetelor** se șterg de pe telefon după ce ajung pe server și la ieșirea din cont.
 - **Rulările programate** se opresc într-un repository public după 60 de zile fără activitate. Le repornești din Actions.
 - **Notificările** se programează pe telefon. Android le poate întârzia cu câteva minute.
 

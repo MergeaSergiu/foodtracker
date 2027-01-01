@@ -1,11 +1,11 @@
-import { File } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 
 import { emitter } from '@/lib/emitter';
 import { supabase } from '@/lib/supabase';
 
 import { all, first, getMeta, onUserChange, refresh, run, setMeta, transaction } from './db';
+import { removeAllPhotos, uploadPhotos } from './photos';
 
 type Row = Record<string, unknown>;
 type Table = { name: string; key: string; columns: string[]; json?: string; bool?: string };
@@ -34,25 +34,6 @@ const toServer = (t: Table, row: Row, userId: string): Row => {
   out.deleted = row.deleted === 1;
   return out;
 };
-
-async function uploadPhotos(userId: string) {
-  const rows = await all<{ id: string; photo_local: string }>(
-    'select id, photo_local from community_products where photo_local is not null and deleted = 0');
-  for (const { id, photo_local } of rows) {
-    const path = `${userId}/${id}.jpg`;
-    if (Platform.OS !== 'web' && !new File(photo_local).exists) {
-      await run('update community_products set photo_local = null where id = ?', id);
-      continue;
-    }
-    const body = Platform.OS === 'web' ? await (await fetch(photo_local)).arrayBuffer() : await new File(photo_local).arrayBuffer();
-    const { error } = await supabase.storage.from('etichete').upload(path, body, { contentType: 'image/jpeg', upsert: true });
-    if (error) throw error;
-    // photo_local se golește doar dacă utilizatorul nu a făcut între timp altă fotografie.
-    await run(
-      'update community_products set photo_path = ?, photo_local = null, dirty = 1, updated_at = max(?, updated_at + 1) where id = ? and photo_local = ?',
-      path, Date.now(), id, photo_local);
-  }
-}
 
 /** Clasele 22 și 23 din Postgres: date invalide sau o regulă a tabelului încălcată. */
 const isRowError = (error: unknown) => /^2[23]/.test((error as { code?: string }).code ?? '');
@@ -220,6 +201,7 @@ export async function forgetDevice() {
   await transaction(async () => {
     for (const table of [...TABLES.map((t) => t.name), 'foods', 'meta']) await run(`delete from ${table}`);
   });
+  removeAllPhotos();
   refresh();
   setSyncStatus({ state: 'idle', pending: 0, last: null });
 }

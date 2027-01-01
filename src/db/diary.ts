@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 
 import { addDays, type Day } from '@/lib/dates';
-import { type DayStatus, type Level, level, type Meal, MEALS, missingMeals, type Per100, type Unit } from '@/lib/nutrition';
+import { type DayStatus, isQty, type Level, level, type Meal, MEALS, missingMeals, type Per100, type Unit } from '@/lib/nutrition';
 
 import { all, changed, edit, first, run, transaction, upsert } from './db';
 import { type Food, remember } from './foods';
@@ -15,6 +15,10 @@ export const listMeal = (day: Day, meal: Meal) =>
   all<Entry>('select * from diary_entries where day = ? and meal = ? and deleted = 0 order by created_at', day, meal);
 export const getEntry = (id: string) => first<Entry>('select * from diary_entries where id = ? and deleted = 0', id);
 
+const checkQty = (qty: number) => {
+  if (!isQty(qty)) throw new Error(`Cantitate imposibilă: ${qty}`);
+};
+
 const insert = (e: Omit<Entry, 'id'>, id: string, at: number) =>
   run(
     `insert into diary_entries (id, day, meal, food_key, name, brand, unit, qty, kcal, protein, carbs, fat, created_at, updated_at)
@@ -25,6 +29,7 @@ const insert = (e: Omit<Entry, 'id'>, id: string, at: number) =>
 /** Valorile nutriționale se copiază în jurnal, deci o corectare ulterioară nu schimbă trecutul. */
 export async function addEntry(day: Day, meal: Meal, food: Food, qty: number): Promise<string> {
   if (food.kcal === null) throw new Error('Produsul nu are calorii');
+  checkQty(qty);
   const id = randomUUID();
   await remember(food);
   await insert(
@@ -36,6 +41,7 @@ export async function addEntry(day: Day, meal: Meal, food: Food, qty: number): P
 }
 
 export async function updateEntry(id: string, meal: Meal, qty: number) {
+  checkQty(qty);
   await edit('diary_entries', 'id', [id], { meal, qty });
   changed();
 }
@@ -57,7 +63,7 @@ export async function setEntriesDeleted(ids: string[], deleted: boolean) {
 }
 
 export async function copyMeal(from: Day, meal: Meal, to: Day): Promise<string[]> {
-  const entries = await listMeal(from, meal);
+  const entries = (await listMeal(from, meal)).filter((e) => isQty(e.qty));
   const ids = entries.map(() => randomUUID());
   const at = Date.now();
   await transaction(async () => {

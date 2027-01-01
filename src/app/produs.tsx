@@ -1,5 +1,4 @@
 import { randomUUID } from 'expo-crypto';
-import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -7,6 +6,7 @@ import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useLive } from '@/db/db';
 import { getFood, getProduct, type Product, productByBarcode, saveProduct } from '@/db/foods';
+import { keepPhoto } from '@/db/photos';
 import { dec, int, parseNumber } from '@/lib/format';
 import { energyFits, isMeal, kcalFromMacros, MACROS, type Unit } from '@/lib/nutrition';
 import { isValidBarcode, normalizeBarcode } from '@/lib/off';
@@ -44,13 +44,7 @@ async function takePhoto(): Promise<string | null> {
   }
   const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.4 });
   if (shot.canceled) return null;
-  if (Platform.OS === 'web') return shot.assets[0].uri;
-  // Fotografia iese din cache, ca să existe și dacă ajunge pe server abia peste câteva zile.
-  const folder = new Directory(Paths.document, 'etichete');
-  if (!folder.exists) folder.create();
-  const target = new File(folder, `${randomUUID()}.jpg`);
-  await new File(shot.assets[0].uri).copy(target);
-  return target.uri;
+  return keepPhoto(shot.assets[0].uri);
 }
 
 function ProductForm({ own, draft: initial, incomplete, params }: { own: Product | null; draft: Draft; incomplete: boolean; params: Params }) {

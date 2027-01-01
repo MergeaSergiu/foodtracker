@@ -14,7 +14,7 @@ The project's short rules, which apply to every change (in Romanian):
 2. Start a new branch from the updated `main`; do not work directly on `main`. If the previous update is not merged yet, say so before building on top of it.
 3. Commit locally. The owner pushes to GitHub and builds the APK, unless they ask otherwise.
 4. Do not change `extra.eas.projectId`, `owner` or `android.package` in `app.json`. Installing a new version over the old one depends on them.
-5. Never commit `.env`, secret keys or the database URL. Only the publishable key goes into the app.
+5. Never commit `.env`, secret keys, the database URL, backups (`jurnal.sql*`) or the database certificate (`*.crt`). Only the publishable key goes into the app.
 
 Commands:
 
@@ -25,7 +25,7 @@ npm test              # vitest, Europe/Bucharest time zone
 npm run android       # emulator or phone over USB
 npm run web           # quick checks only; there are no notifications on web
 npm run db:start      # local Supabase, needs Docker
-npm run import:off    # Open Food Facts import, needs SUPABASE_DB_URL
+npm run import:off    # Open Food Facts import, needs SUPABASE_DB_URL and SUPABASE_DB_CA
 npm run build:apk     # EAS, preview profile
 ```
 
@@ -68,7 +68,9 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 - **Reading.** `useLive(key, load)` in `src/db/db.ts` reads again whenever the data changes. `key` must contain everything that affects the query. `undefined` means it is still loading.
 - **Writing.** Every user write sets `dirty = 1`, increases `updated_at` and calls `changed()`, which refreshes the screens and starts a sync. `refresh()` only refreshes the screens, for data that came from the server. Related writes go together in `transaction()`. The SQL for synced rows is only in `edit()` and `upsert()`, which set `dirty` and `updated_at`; use them instead of writing it again.
 - **Sync** (`src/db/sync.ts`). Photos first, then push and pull for each table. It runs at startup, when the app returns to the foreground, after writes, and every 30 s while the last attempt has failed. `updated_at` is the phone's clock and decides which change wins; `synced_at` is the server's clock and is only used as a cursor.
-- **Session** (`src/db/session.tsx`). The active account is remembered on the phone, so the diary opens offline too. Signing out sends whatever is pending first, then deletes the local data.
+- **Session** (`src/db/session.tsx`). The active account is remembered on the phone, so the diary opens offline too. Signing out sends whatever is pending first, then deletes the local data, including the label photos.
+- **Label photos** (`src/db/photos.ts`). `keepPhoto` copies a photo out of the camera's cache, `uploadPhotos` sends it during sync and then deletes the phone's copy, and unused ones are deleted after a day. An unsent photo must never be deleted. Nothing else should handle these files.
+- **Database connections from outside the app** (`scripts/db-connection.ts` for the import, `saptamanal.yml` for the backup) always check the server's certificate and stop without it. The backup is encrypted before it is uploaded, and runs only while the repository is private. The GitHub secrets they need are `SUPABASE_DB_URL`, `SUPABASE_DB_CA` and `BACKUP_PASSPHRASE`; the steps are in `README.md`.
 - **Search and scanning** (`src/db/catalog.ts`, `src/db/foods.ts`). For a barcode: the user's own products, then the Supabase catalog, then the Open Food Facts API; offline, products already seen. Search by name uses the SQL function `search_foods`, with the user's own products listed first.
 - **Widget** (`src/widget`). Reads the same SQLite data and is redrawn whenever the data changes. See the Widget section.
 - **Notifications** (`src/lib/reminders.ts` makes the plan, `src/hooks/use-reminders.ts` schedules it). They are local and are rescheduled whenever the data changes.
@@ -81,13 +83,13 @@ SQLite on the phone  ◄──────  row with dirty = 1, then changed()
 | `index.js` | The app's entry point: registers the Android widget, then starts Expo Router |
 | `src/app` | The screens. `_layout.tsx` loads the fonts and guards the routes by session |
 | `src/app/(tabs)` | The four tabs and their tab bar |
-| `src/db` | `db.ts` (SQLite, migrations, `edit`, `upsert`, `useLive`), `diary.ts` (diary, `loadDay`, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `session.tsx` |
+| `src/db` | `db.ts` (SQLite, migrations, `edit`, `upsert`, `useLive`), `diary.ts` (diary, `loadDay`, limits, day status, weight, statistics), `foods.ts` (own products, favorites, suggestions), `catalog.ts` (server and OFF), `sync.ts`, `photos.ts` (label photos), `session.tsx` |
 | `src/hooks` | `follow-data.ts` (background work that follows the data), `use-add-food.ts` (quick add, copying a meal), `use-reminders.ts`, `use-today.ts`, `use-widget.ts` (redraws the widget, opens its scan link) |
 | `src/lib` | Pure functions: `nutrition.ts`, `dates.ts`, `format.ts`, `off.ts`, `plate.ts`, `reminders.ts`, `widget.ts`, and `emitter.ts` (a list of listeners). The exception is `supabase.ts`, the client |
 | `src/ui` | `kit.tsx` (shared components), `plate.tsx`, `icon.tsx`, `icon-paths.ts` (the drawings, shared with the widget), `meal-chips.tsx` (choosing the meal), `theme.ts` (colors and fonts), `toast.tsx`, `limit-form.tsx`, `label-photo.tsx`, `fonts/` |
 | `src/widget` | The home screen widget: its data, the Android and iOS layouts, and one `update` file per platform |
 | `supabase/migrations` | The schema, RLS policies, `search_foods` and the basic foods from USDA |
-| `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products |
+| `scripts` | The Open Food Facts import; `off-row.ts` selects and cleans the products, `db-connection.ts` sets up the verified connection |
 | `tests` | Vitest tests, `support.ts` and the fakes in `fakes/` |
 | `docs` | `security-audit-log.md`, the findings of every security audit. Local only, not in Git |
 | `.claude` | The agents and the security skill |
@@ -119,6 +121,7 @@ The common parameters are `zi` (the day, `YYYY-MM-DD`, left out for today) and `
 ## Data rules
 
 - Nutrition values are per 100 g or 100 ml. `portion()` calculates the portion, and `totals()` rounds calories per food, so the total equals the sum of the numbers shown.
+- An amount must be above 0 and at most `MAX_QTY` (5000). Check it with `isQty`; `addEntry` and `updateEntry` refuse anything else, and quick add and copying a meal skip it.
 - `food_key` shows the source: `own:<uuid>`, `off:<barcode>` or `usda:<id>`.
 - A day is a text with the local date, not a UTC moment. Use the functions in `src/lib/dates.ts`.
 - A limit applies from its `valid_from` onward; past days keep the limit they had. `limitFor()` picks it.

@@ -7,7 +7,7 @@ import { addEntry, type Entry, getEntry, getLimit, listDay, setEntriesDeleted, u
 import { type Food, getFood, isFavorite, lastQty, setFavorite } from '@/db/foods';
 import { isDay, today } from '@/lib/dates';
 import { dec, int, parseNumber } from '@/lib/format';
-import { isMeal, MACROS, type Meal, mealOf, portion, totals } from '@/lib/nutrition';
+import { isMeal, isQty, MACROS, MAX_QTY, type Meal, mealOf, portion, totals } from '@/lib/nutrition';
 import { mealSlices } from '@/lib/plate';
 import { Button, Chip, goBack, Header, IconButton, LinkButton, Screen, T } from '@/ui/kit';
 import { MealChips } from '@/ui/meal-chips';
@@ -48,7 +48,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
   const [meal, setMeal] = useState(startMeal);
   const [text, setText] = useState(dec(startQty));
   const parsed = parseNumber(text);
-  const qty = parsed !== null && parsed > 0 && parsed <= 5000 ? parsed : null;
+  const qty = isQty(parsed) ? parsed : null;
   const shown = qty ?? 0;
   const mine = Math.round(portion(kcal, shown));
   const eaten = totals(others).kcal;
@@ -57,7 +57,7 @@ function PortionForm({ entry, food, kcal, day, others, limit, last, favorite, ex
   const step = (direction: 1 | -1) => {
     const size = shown < 30 || (shown === 30 && direction < 0) ? 5 : 10;
     const next = direction > 0 ? Math.floor(shown / size) * size + size : Math.ceil(shown / size) * size - size;
-    setText(String(Math.max(1, Math.min(5000, next))));
+    setText(String(Math.max(1, Math.min(MAX_QTY, next))));
   };
   const serving = food.serving_g;
   const chips = [

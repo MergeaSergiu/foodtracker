@@ -34,6 +34,10 @@ export const SUMMARY_MACROS = (['carbs', 'fat', 'protein'] as const).map((id) =>
 /** Valori la 100 g sau 100 ml. `null` înseamnă necunoscut. */
 export type Per100 = { kcal: number; protein: number | null; carbs: number | null; fat: number | null };
 
+export const MAX_QTY = 5000;
+/** O cantitate pe care jurnalul o acceptă. */
+export const isQty = (qty: number | null | undefined): qty is number => typeof qty === 'number' && qty > 0 && qty <= MAX_QTY;
+
 export const portion = (per100: number, qty: number) => (per100 * qty) / 100;
 
 export type Totals = { kcal: number } & Record<Macro, number>;
